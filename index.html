@@ -7,21 +7,36 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
-        :root { --ui: 1; }
-        * { user-select: none; -webkit-user-select: none; }
-        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #87CEEB; touch-action: none; }
-        #app-wrapper.rotated { width: 100vh !important; height: 100vw !important; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+        :root { --ui: 1; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+        * { user-select: none; -webkit-user-select: none; -webkit-text-size-adjust: 100%; box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: fixed; inset: 0; overflow: hidden; background: #87CEEB; touch-action: none; }
+        #app-wrapper {
+            --pad-t: calc(10px + var(--sat));
+            --pad-b: calc(10px + var(--sab));
+            --pad-l: calc(10px + var(--sal));
+            --pad-r: calc(10px + var(--sar));
+        }
+        #app-wrapper.rotated {
+            top: 50% !important;
+            left: 50% !important;
+            transform: translate(-50%, -50%) rotate(90deg);
+            --pad-t: calc(10px + var(--sar));
+            --pad-b: calc(10px + var(--sal));
+            --pad-l: calc(10px + var(--sat));
+            --pad-r: calc(10px + var(--sab));
+        }
         #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85); box-shadow: 0 0 2px #000; }
         #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
         #crosshair::after { top: 0; left: 8px; width: 2px; height: 18px; }
         .item-icon { width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); background-size: cover; image-rendering: pixelated; border-radius: 3px; }
         .slot { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); }
-        .hud-btn { height: calc(36px * var(--ui)); padding: 0 calc(10px * var(--ui)); background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.65); border-radius: 8px; color: #fff; font-size: calc(12px * var(--ui)); font-weight: 700; backdrop-filter: blur(4px); }
+        .hud-btn { height: calc(34px * var(--ui)); padding: 0 calc(9px * var(--ui)); background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.65); border-radius: 8px; color: #fff; font-size: calc(12px * var(--ui)); font-weight: 700; backdrop-filter: blur(4px); white-space: nowrap; }
         .hud-btn:active, .t-btn:active, .a-btn:active { transform: scale(.95); }
-        #rotate-btn { width: calc(36px * var(--ui)); }
+        #top-actions { top: var(--pad-t); right: var(--pad-r); max-width: calc(100% - var(--pad-l) - var(--pad-r) - 122px); }
+        #rotate-btn { width: calc(34px * var(--ui)); flex-shrink: 0; }
         #rotate-btn svg { width: calc(18px * var(--ui)); height: calc(18px * var(--ui)); }
-        #hud-stats { font-size: calc(11px * var(--ui)); padding: calc(6px * var(--ui)) calc(10px * var(--ui)); }
-        #hotbar { bottom: calc(12px * var(--ui)); padding: calc(6px * var(--ui)); gap: calc(6px * var(--ui)); }
+        #hud-stats { top: var(--pad-t); left: var(--pad-l); font-size: calc(11px * var(--ui)); padding: calc(5px * var(--ui)) calc(8px * var(--ui)); }
+        #hotbar { bottom: var(--pad-b); padding: calc(5px * var(--ui)); gap: calc(5px * var(--ui)); max-width: calc(100% - var(--pad-l) - var(--pad-r)); }
         #modal-card { max-width: calc(490px * var(--ui)); padding: calc(14px * var(--ui)); }
         #modal-title { font-size: calc(14px * var(--ui)); }
         #modal-close-btn { font-size: calc(12px * var(--ui)); padding: calc(8px * var(--ui)) 0; }
@@ -29,23 +44,27 @@
         .m-slot:hover { border-color: #94a3b8; }
         .m-slot.picked { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,.6); background: #334155; }
         .c-box { width: calc(38px * var(--ui)); height: calc(38px * var(--ui)); background: #334155; border: 2px solid #64748b; border-radius: 4px; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+        .touch-pad { bottom: calc(var(--pad-b) + 64px); left: var(--pad-l); width: 114px; height: 114px; }
+        .action-pad { bottom: calc(var(--pad-b) + 64px); right: var(--pad-r); }
         .t-btn { position: absolute; width: 38px; height: 38px; background: rgba(255,255,255,.3); border: 2px solid rgba(255,255,255,.6); border-radius: 8px; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
         .a-btn { padding: 10px 14px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.6); border-radius: 8px; color: #fff; font-weight: 700; font-size: 12px; }
         #app-wrapper.is-landscape .item-icon { width: 18px; height: 18px; }
-        #app-wrapper.is-landscape #hotbar { bottom: 6px; padding: 3px; gap: 3px; }
-        #app-wrapper.is-landscape .slot { width: 34px; height: 34px; }
-        #app-wrapper.is-landscape .touch-pad { bottom: 12px; left: 14px; width: 102px; height: 102px; }
-        #app-wrapper.is-landscape .t-btn { width: 34px; height: 34px; }
-        #app-wrapper.is-landscape #btn-up, #app-wrapper.is-landscape #btn-down { left: 34px; }
-        #app-wrapper.is-landscape #btn-left, #app-wrapper.is-landscape #btn-right { top: 34px; }
-        #app-wrapper.is-landscape .action-pad { bottom: 12px; right: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        #app-wrapper.is-landscape #hotbar { bottom: calc(var(--pad-b) - 2px); padding: 3px; gap: 3px; max-width: calc(100% - var(--pad-l) - var(--pad-r) - 252px); }
+        #app-wrapper.is-landscape .slot { width: 32px; height: 32px; }
+        #app-wrapper.is-landscape .touch-pad { bottom: var(--pad-b); left: var(--pad-l); width: 96px; height: 96px; }
+        #app-wrapper.is-landscape .t-btn { width: 32px; height: 32px; font-size: 12px; }
+        #app-wrapper.is-landscape #btn-up, #app-wrapper.is-landscape #btn-down { left: 32px; }
+        #app-wrapper.is-landscape #btn-left, #app-wrapper.is-landscape #btn-right { top: 32px; }
+        #app-wrapper.is-landscape .action-pad { bottom: var(--pad-b); right: var(--pad-r); display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
         #app-wrapper.is-landscape #btn-jump { grid-column: span 2; }
-        #app-wrapper.is-landscape .a-btn { padding: 7px 10px; }
+        #app-wrapper.is-landscape .a-btn { padding: 7px 9px; font-size: 11px; }
+        #app-wrapper.is-landscape .hud-btn { height: 30px; padding: 0 7px; font-size: 11px; }
+        #app-wrapper.is-landscape #rotate-btn { width: 30px; }
         @media (max-width: 960px), (pointer: coarse) { #mobile-controls { display: block !important; } }
     </style>
 </head>
 <body class="font-sans">
-    <div id="app-wrapper" class="fixed top-0 left-0 w-screen h-screen overflow-hidden bg-[#87CEEB] origin-center">
+    <div id="app-wrapper" class="fixed top-0 left-0 w-full h-full overflow-hidden bg-[#87CEEB] origin-center">
         <div id="game-container" class="absolute inset-0 w-full h-full"></div>
         <div id="crosshair" class="absolute top-1/2 left-1/2 w-[18px] h-[18px] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10"></div>
 
@@ -54,11 +73,11 @@
         </div>
         <div id="interact-hint" class="hidden absolute top-[calc(50%+22px)] left-1/2 -translate-x-1/2 bg-black/70 text-yellow-300 text-xs font-bold px-2.5 py-1 rounded pointer-events-none z-20 whitespace-nowrap"></div>
 
-        <div id="hud-stats" class="absolute top-3 left-3 bg-black/55 text-sky-100 font-mono leading-snug rounded border border-white/25 pointer-events-none z-25 backdrop-blur-sm">
+        <div id="hud-stats" class="absolute bg-black/55 text-sky-100 font-mono leading-snug rounded border border-white/25 pointer-events-none z-25 backdrop-blur-sm">
             XYZ: <span id="stat-pos">8.5, 38.8, 8.5</span><br>FPS: <span id="stat-fps">60</span>
         </div>
 
-        <div class="absolute top-3 right-3 flex gap-1.5 z-40 flex-wrap justify-end">
+        <div id="top-actions" class="absolute flex gap-1 z-40 flex-wrap justify-end">
             <button id="craft-open-btn" class="hud-btn">Инвентарь (E)</button>
             <button id="save-open-btn" class="hud-btn">Код мира</button>
             <button id="new-world-btn" class="hud-btn">Новый</button>
@@ -78,16 +97,16 @@
             </div>
         </div>
 
-        <div id="hotbar" class="absolute left-1/2 -translate-x-1/2 flex bg-black/55 rounded-xl z-20 backdrop-blur-sm max-w-[97%] overflow-x-auto"></div>
+        <div id="hotbar" class="absolute left-1/2 -translate-x-1/2 flex bg-black/55 rounded-xl z-20 backdrop-blur-sm overflow-x-auto"></div>
 
         <div id="mobile-controls" class="hidden absolute inset-0 pointer-events-none z-15">
-            <div class="touch-pad absolute bottom-20 left-4 w-[114px] h-[114px] pointer-events-auto">
+            <div class="touch-pad absolute pointer-events-auto">
                 <div id="btn-up" class="t-btn top-0 left-[38px]">W</div>
                 <div id="btn-left" class="t-btn top-[38px] left-0">A</div>
                 <div id="btn-down" class="t-btn bottom-0 left-[38px]">S</div>
                 <div id="btn-right" class="t-btn top-[38px] right-0">D</div>
             </div>
-            <div class="action-pad absolute bottom-20 right-4 flex flex-col gap-2 pointer-events-auto">
+            <div class="action-pad absolute flex flex-col gap-2 pointer-events-auto">
                 <button id="btn-jump" class="a-btn">Прыжок</button>
                 <button id="btn-break" class="a-btn">Ломать</button>
                 <button id="btn-place" class="a-btn">Ставить</button>
@@ -993,13 +1012,26 @@
         }
 
         function updateViewportSize() {
-            const w = $('app-wrapper'), viewW = isRotated ? innerHeight : innerWidth, viewH = isRotated ? innerWidth : innerHeight;
+            const w = $('app-wrapper');
+            const vv = window.visualViewport;
+            const rawW = Math.round(vv ? vv.width : (document.documentElement.clientWidth || innerWidth));
+            const rawH = Math.round(vv ? vv.height : (document.documentElement.clientHeight || innerHeight));
+            const viewW = isRotated ? rawH : rawW;
+            const viewH = isRotated ? rawW : rawH;
             const isLandscapeMobile = isMobile && viewW > viewH;
-            const uiScale = isLandscapeMobile ? 1 : Math.max(1, Math.min(1.5, Math.min(viewW, viewH) / 680));
+            const uiScale = isLandscapeMobile ? 1 : Math.max(0.92, Math.min(1.4, Math.min(viewW, viewH) / 430));
             document.documentElement.style.setProperty('--ui', uiScale.toFixed(2));
-            w.classList.toggle('rotated', isRotated); w.classList.toggle('is-landscape', isLandscapeMobile);
-            w.style.width = `${viewW}px`; w.style.height = `${viewH}px`;
-            if (camera && renderer) { camera.aspect = viewW / viewH; camera.updateProjectionMatrix(); renderer.setSize(viewW, viewH); }
+            w.classList.toggle('rotated', isRotated);
+            w.classList.toggle('is-landscape', isLandscapeMobile);
+            w.style.width = `${viewW}px`;
+            w.style.height = `${viewH}px`;
+            if (camera && renderer) {
+                camera.aspect = viewW / viewH;
+                camera.updateProjectionMatrix();
+                renderer.setSize(viewW, viewH, false);
+                renderer.domElement.style.width = '100%';
+                renderer.domElement.style.height = '100%';
+            }
         }
 
         function init() {
@@ -1022,7 +1054,8 @@
 
             updateChunksAroundPlayer(); processTaskQueue(); setupControls(); updateViewportSize();
             addEventListener('resize', updateViewportSize);
-            addEventListener('orientationchange', () => setTimeout(updateViewportSize, 120));
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', updateViewportSize);
+            addEventListener('orientationchange', () => { setTimeout(updateViewportSize, 80); setTimeout(updateViewportSize, 260); });
         }
 
         function setupControls() {
@@ -1136,9 +1169,7 @@
             if (++fpsFrames && now - fpsLast >= 500) { statFpsEl.textContent = Math.round(fpsFrames * 1000 / (now - fpsLast)); fpsFrames = 0; fpsLast = now; }
         }
 
-
-
-	        // === МУЛЬТИПЛЕЕР: БЛОК 1 (Переменные и кнопка) ===
+		        // === МУЛЬТИПЛЕЕР: БЛОК 1 (Переменные и кнопка) ===
         const MP = {
             pc: null, dc: null, role: null, connected: false,
             peerMesh: null, peerHead: null,
@@ -1379,7 +1410,7 @@
         }
         tickPeerAvatar();
 
-	onload = () => { init(); animate(); };
+        onload = () => { init(); animate(); };
     </script>
 </body>
 </html>
