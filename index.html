@@ -11,8 +11,11 @@
         * { user-select: none; -webkit-user-select: none; }
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #87CEEB; touch-action: none; }
 	#app-wrapper { width: 100vw; height: 100vh; height: 100dvh; }
-	#app-wrapper.rotated { width: 100dvh !important; height: 100vw !important; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); }
-        #app-wrapper.rotated { width: 100vh !important; height: 100vw !important; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+	#app-wrapper.rotated { top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+	#app-wrapper.rotated #hud-stats { top: max(8px, env(safe-area-inset-right)); left: max(8px, env(safe-area-inset-top)); }
+	#app-wrapper.rotated #hotbar { bottom: max(6px, env(safe-area-inset-left)); }
+	#app-wrapper.rotated .touch-pad { bottom: max(12px, env(safe-area-inset-left)) !important; left: max(12px, env(safe-area-inset-top)) !important; }
+	#app-wrapper.rotated .action-pad { bottom: max(12px, env(safe-area-inset-left)) !important; right: max(12px, env(safe-area-inset-bottom)) !important; }
         #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85); box-shadow: 0 0 2px #000; }
         #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
         #crosshair::after { top: 0; left: 8px; width: 2px; height: 18px; }
@@ -1085,11 +1088,16 @@
         }
 
 	function updateViewportSize() {
+    	window.scrollTo(0, 0);
     	const vv = window.visualViewport;
-    	const rawW = vv ? vv.width : innerWidth, rawH = vv ? vv.height : innerHeight;
-    	const w = $('app-wrapper'), viewW = isRotated ? rawH : rawW, viewH = isRotated ? rawW : rawH;
+    	const rawW = Math.floor(vv ? vv.width : innerWidth);
+    	const rawH = Math.floor(vv ? vv.height : innerHeight);
+    	const w = $('app-wrapper');
+    	const viewW = isRotated ? rawH : rawW;
+    	const viewH = isRotated ? rawW : rawH;
+    	const isLandscapeMobile = isMobile && viewW > viewH;
+    	const uiScale = isLandscapeMobile ? Math.max(0.82, Math.min(1, viewH / 390)) : Math.max(1, Math.min(1.5, Math.min(viewW, viewH) / 680));
 
-            const isLandscapeMobile = isMobile && viewW > viewH;
             const uiScale = isLandscapeMobile ? 1 : Math.max(1, Math.min(1.5, Math.min(viewW, viewH) / 680));
             document.documentElement.style.setProperty('--ui', uiScale.toFixed(2));
             w.classList.toggle('rotated', isRotated); w.classList.toggle('is-landscape', isLandscapeMobile);
@@ -1122,7 +1130,13 @@
         }
 
         function setupControls() {
-            $('rotate-btn').onclick = e => { e.stopPropagation(); isRotated = !isRotated; updateViewportSize(); };
+            $('rotate-btn').onclick = e => {
+    		e.stopPropagation();
+    		isRotated = !isRotated;
+    		updateViewportSize();
+    		setTimeout(updateViewportSize, 60);
+		};
+
             $('new-world-btn').onclick = e => { e.stopPropagation(); worldSeed = Math.floor(Math.random() * 1000000); modifiedBlocks.clear(); resetDefaultInventory(); resetWorldState(); };
             $('craft-open-btn').onclick = e => { e.stopPropagation(); activeModalMode === 'craft' || activeModalMode === 'furnace' ? closeModal(true) : openModal('craft', false); };
             $('save-open-btn').onclick = e => { e.stopPropagation(); activeModalMode === 'save' ? closeModal(true) : openModal('save'); };
