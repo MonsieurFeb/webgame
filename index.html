@@ -1138,248 +1138,531 @@
             if (++fpsFrames && now - fpsLast >= 500) { statFpsEl.textContent = Math.round(fpsFrames * 1000 / (now - fpsLast)); fpsFrames = 0; fpsLast = now; }
         }
 
-		        // === МУЛЬТИПЛЕЕР: БЛОК 1 (Переменные и кнопка) ===
-        const MP = {
-            pc: null, dc: null, role: null, connected: false,
-            peerMesh: null, peerHead: null,
-            targetPos: new THREE.Vector3(), targetYaw: 0, targetPitch: 0,
-            hasPos: false, isRemoteEdit: false
-        };
-
-        const mpBtn = document.createElement('button');
-        mpBtn.id = 'mp-open-btn';
-        mpBtn.className = 'hud-btn !border-emerald-400/80 text-emerald-200';
-        mpBtn.textContent = 'Сеть (2P)';
-        $('rotate-btn').parentElement.insertBefore(mpBtn, $('save-open-btn'));
-
-	        // === МУЛЬТИПЛЕЕР: БЛОК 2 (3D-модель второго игрока) ===
-        function createPeerAvatar() {
-            if (MP.peerMesh) return;
-            const g = new THREE.Group();
-            const mat = c => new THREE.MeshLambertMaterial({ color: c });
-
-            const legGeo = new THREE.BoxGeometry(0.24, 0.72, 0.24);
-            const legL = new THREE.Mesh(legGeo, mat(0x2563eb)); legL.position.set(-0.13, -1.24, 0);
-            const legR = new THREE.Mesh(legGeo, mat(0x2563eb)); legR.position.set(0.13, -1.24, 0);
-
-            const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.26), mat(0x06b6d4));
-            body.position.set(0, -0.52, 0);
-
-            const armGeo = new THREE.BoxGeometry(0.22, 0.72, 0.22);
-            const armL = new THREE.Mesh(armGeo, mat(0xf0b284)); armL.position.set(-0.37, -0.52, 0);
-            const armR = new THREE.Mesh(armGeo, mat(0xf0b284)); armR.position.set(0.37, -0.52, 0);
-
-            const headGroup = new THREE.Group();
-            headGroup.position.set(0, -0.02, 0);
-            const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), mat(0xf0b284));
-            const hair = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.48), mat(0x4a2c11));
-            hair.position.set(0, 0.18, 0);
-            const eyeGeo = new THREE.BoxGeometry(0.08, 0.06, 0.03);
-            const eyeL = new THREE.Mesh(eyeGeo, mat(0x1e293b)); eyeL.position.set(-0.1, 0.02, -0.235);
-            const eyeR = new THREE.Mesh(eyeGeo, mat(0x1e293b)); eyeR.position.set(0.1, 0.02, -0.235);
-            headGroup.add(head, hair, eyeL, eyeR);
-
-            g.add(legL, legR, body, armL, armR, headGroup);
-            g.visible = false;
-            scene.add(g);
-            scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 1.15));
-            MP.peerMesh = g;
-            MP.peerHead = headGroup;
-        }
-
-	        // === МУЛЬТИПЛЕЕР: БЛОК 3 (WebRTC и синхронизация) ===
-        function cleanupPeer(keepModal = false) {
-            if (MP.dc) { try { MP.dc.close(); } catch (e) {} MP.dc = null; }
-            if (MP.pc) { try { MP.pc.close(); } catch (e) {} MP.pc = null; }
-            MP.connected = false; MP.role = null; MP.hasPos = false;
-            if (MP.peerMesh) MP.peerMesh.visible = false;
-            mpBtn.textContent = 'Сеть (2P)';
-            mpBtn.classList.remove('!bg-emerald-700/80');
-            if (!keepModal && activeModalMode === 'mp') renderMultiplayerModal();
-        }
-
-        function setupPeerConnection() {
-            cleanupPeer(true);
-            MP.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-            MP.pc.onconnectionstatechange = () => {
-                const st = MP.pc?.connectionState;
-                if (st === 'disconnected' || st === 'failed' || st === 'closed') cleanupPeer();
-            };
-        }
-
-        function bindDataChannel(dc) {
-            MP.dc = dc;
-            dc.onopen = () => {
-                MP.connected = true;
-                createPeerAvatar();
-                mpBtn.textContent = 'Онлайн (2P)';
-                mpBtn.classList.add('!bg-emerald-700/80');
-                if (MP.role === 'host') {
-                    const blocks = [...modifiedBlocks.entries()].map(([k, v]) => `${k.replace(/,/g, '.')}.${v}`).join(';');
-                    dc.send(JSON.stringify({ t: 'init', seed: worldSeed, blocks }));
-                }
-                if (activeModalMode === 'mp') closeModal(true);
-            };
-            dc.onclose = () => cleanupPeer();
-            dc.onmessage = ev => {
-                try {
-                    const msg = JSON.parse(ev.data);
-                    if (msg.t === 'init') {
-                        const invBackup = exportWorldCode().split(':')[4] || '';
-                        const sp = getSpawnCoords(msg.seed);
-                        importWorldCode(`MC2:${msg.seed}:${sp.x},${sp.y},${sp.z},0,0:${msg.blocks || ''}:${invBackup}`);
-                    } else if (msg.t === 'b') {
-                        MP.isRemoteEdit = true;
-                        setWorldVoxel(msg.x, msg.y, msg.z, msg.id);
-                        MP.isRemoteEdit = false;
-                    } else if (msg.t === 'p') {
-                        MP.targetPos.set(msg.x, msg.y, msg.z);
-                        MP.targetYaw = msg.yw;
-                        MP.targetPitch = msg.pt;
-                        MP.hasPos = true;
-                    }
-                } catch (e) {}
-            };
-        }
-
-        function waitIceGathering(pc) {
-            return new Promise(resolve => {
-                if (pc.iceGatheringState === 'complete') return resolve();
-                const timer = setTimeout(resolve, 2500);
-                pc.onicegatheringstatechange = () => {
-                    if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
-                };
-            });
-        }
-
-        const encodeSDP = d => btoa(unescape(encodeURIComponent(JSON.stringify(d))));
-        const decodeSDP = s => JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
-
-	        // === МУЛЬТИПЛЕЕР: БЛОК 4 (Окно обмена кодами) ===
-        function openMultiplayerModal() {
-            isMiningActive = false; resetMiningState();
-            if (document.pointerLockElement === document.body && document.exitPointerLock) {
-                try { document.exitPointerLock(); } catch (e) {}
-            }
-            activeModalMode = 'mp';
-            modalTitle.textContent = 'Мультиплеер по коду (2 игрока)';
-            modalExtraBtn.classList.add('hidden');
-            renderMultiplayerModal();
-            uiModal.classList.remove('hidden');
-            uiModal.classList.add('flex');
-        }
-
-        function renderMultiplayerModal() {
-            if (MP.connected) {
-                modalBody.innerHTML = `<div class="bg-emerald-950/70 border border-emerald-500/60 rounded-lg p-3 text-center space-y-2.5">
-                    <div class="text-sm font-bold text-emerald-300">● Соединение активно (${MP.role === 'host' ? 'Вы Хост' : 'Вы Гость'})</div>
-                    <p class="text-xs text-slate-300">Мир синхронизирован. Ищите второго игрока рядом со спавном!</p>
-                    <button id="mp-disconnect-btn" class="w-full py-2 bg-red-600 hover:bg-red-500 rounded-lg font-bold text-xs">Отключиться</button>
-                </div>`;
-                $('mp-disconnect-btn').onclick = () => cleanupPeer();
-                return;
-            }
-
-            modalBody.innerHTML = `<div class="space-y-3 text-xs">
-                <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700 space-y-2">
-                    <div class="font-bold text-amber-300">Вариант А: Создать комнату (Вы — Хост)</div>
-                    <button id="mp-host-btn" class="w-full py-1.5 bg-amber-600 hover:bg-amber-500 rounded font-bold">1. Создать код комнаты</button>
-                    <textarea id="mp-host-offer" readonly placeholder="Здесь появится код приглашения..." class="w-full h-14 bg-slate-950 text-amber-300 border border-slate-700 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>
-                    <div class="flex gap-1.5">
-                        <button id="mp-copy-offer" class="px-2.5 py-1.5 bg-slate-700 rounded font-bold shrink-0">Копировать</button>
-                        <input id="mp-host-answer" type="text" placeholder="2. Вставьте ответный код друга..." class="flex-1 bg-slate-950 border border-slate-600 rounded px-2 text-[11px] select-text">
-                        <button id="mp-accept-btn" class="px-2.5 py-1.5 bg-green-600 rounded font-bold shrink-0">Войти</button>
-                    </div>
-                </div>
-                <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700 space-y-2">
-                    <div class="font-bold text-sky-300">Вариант Б: Подключиться (Вы — Гость)</div>
-                    <div class="flex gap-1.5">
-                        <input id="mp-join-offer" type="text" placeholder="1. Вставьте код от Хоста..." class="flex-1 bg-slate-950 border border-slate-600 rounded px-2 text-[11px] select-text">
-                        <button id="mp-join-btn" class="px-2.5 py-1.5 bg-sky-600 rounded font-bold shrink-0">Создать ответ</button>
-                    </div>
-                    <textarea id="mp-join-answer" readonly placeholder="2. Скопируйте ответный код и отправьте Хосту..." class="w-full h-14 bg-slate-950 text-sky-300 border border-slate-700 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>
-                    <button id="mp-copy-answer" class="w-full py-1.5 bg-slate-700 rounded font-bold">Скопировать ответный код</button>
-                </div>
-                <div id="mp-status" class="text-center text-slate-300 min-h-[16px]"></div>
-            </div>`;
-
-            const setStatus = (txt, err = false) => {
-                const el = $('mp-status');
-                if (el) { el.textContent = txt; el.className = `text-center min-h-[16px] ${err ? 'text-red-400' : 'text-emerald-400'}`; }
-            };
-            const copyField = el => { el.select(); el.setSelectionRange(0, 99999); try { document.execCommand('copy'); setStatus('Код скопирован!'); } catch (e) {} };
-
-            $('mp-host-btn').onclick = async () => {
-                setStatus('Генерация кода...');
-                setupPeerConnection(); MP.role = 'host';
-                bindDataChannel(MP.pc.createDataChannel('mc'));
-                await MP.pc.setLocalDescription(await MP.pc.createOffer());
-                await waitIceGathering(MP.pc);
-                $('mp-host-offer').value = encodeSDP(MP.pc.localDescription);
-                setStatus('Отправьте код другу и вставьте его ответ ниже!');
-            };
-            $('mp-copy-offer').onclick = () => copyField($('mp-host-offer'));
-            $('mp-accept-btn').onclick = async () => {
-                try {
-                    if (!MP.pc) return setStatus('Сначала создайте код комнаты!', true);
-                    await MP.pc.setRemoteDescription(decodeSDP($('mp-host-answer').value));
-                    setStatus('Соединение...');
-                } catch (e) { setStatus('Ошибка: неверный ответный код', true); }
-            };
-            $('mp-join-btn').onclick = async () => {
-                try {
-                    setStatus('Обработка приглашения...');
-                    setupPeerConnection(); MP.role = 'guest';
-                    MP.pc.ondatachannel = ev => bindDataChannel(ev.channel);
-                    await MP.pc.setRemoteDescription(decodeSDP($('mp-join-offer').value));
-                    await MP.pc.setLocalDescription(await MP.pc.createAnswer());
-                    await waitIceGathering(MP.pc);
-                    $('mp-join-answer').value = encodeSDP(MP.pc.localDescription);
-                    setStatus('Отправьте этот ответный код Хосту!');
-                } catch (e) { setStatus('Ошибка: неверный код приглашения', true); }
-            };
-            $('mp-copy-answer').onclick = () => copyField($('mp-join-answer'));
-        }
-
-	        // === МУЛЬТИПЛЕЕР: БЛОК 5 (События, перехват блоков и анимация) ===
-        mpBtn.onclick = e => {
-            e.stopPropagation();
-            activeModalMode === 'mp' ? closeModal(true) : openMultiplayerModal();
-        };
-
-        const _origSetWorldVoxel = setWorldVoxel;
-        setWorldVoxel = function(wx, wy, wz, id) {
-            _origSetWorldVoxel(wx, wy, wz, id);
-            if (!MP.isRemoteEdit && MP.connected && MP.dc && MP.dc.readyState === 'open') {
-                MP.dc.send(JSON.stringify({ t: 'b', x: Math.floor(wx), y: Math.floor(wy), z: Math.floor(wz), id }));
-            }
-        };
-
-        setInterval(() => {
-            if (MP.connected && MP.dc && MP.dc.readyState === 'open' && camera) {
-                MP.dc.send(JSON.stringify({
-                    t: 'p',
-                    x: +camera.position.x.toFixed(2),
-                    y: +camera.position.y.toFixed(2),
-                    z: +camera.position.z.toFixed(2),
-                    yw: +yaw.toFixed(2),
-                    pt: +pitch.toFixed(2)
-                }));
-            }
-        }, 50);
-
-        function tickPeerAvatar() {
-            requestAnimationFrame(tickPeerAvatar);
-            if (MP.peerMesh && MP.connected && MP.hasPos) {
-                MP.peerMesh.visible = true;
-                MP.peerMesh.position.lerp(MP.targetPos, 0.28);
-                MP.peerMesh.rotation.y = MP.targetYaw;
-                if (MP.peerHead) MP.peerHead.rotation.x = MP.targetPitch;
-            }
-        }
-        tickPeerAvatar();
-
         onload = () => { init(); animate(); };
+
+	        // =====================================================================
+        // P2P МУЛЬТИПЛЕЕР — БЛОК 1: Кнопка, переменные и 3D-аватар
+        // =====================================================================
+        (() => {
+            const topHud = $('top-hud');
+            const p2pBtn = document.createElement('button');
+            p2pBtn.id = 'p2p-open-btn';
+            p2pBtn.className = 'hud-btn';
+            p2pBtn.textContent = 'Сеть';
+            p2pBtn.disabled = !isPlaying;
+            if (topHud && $('save-open-btn')) {
+                topHud.insertBefore(p2pBtn, $('save-open-btn'));
+            }
+
+            let pc = null, dc = null, isHost = false, isRemoteApplying = false;
+            let remotePlayer = null, remoteTarget = { x: 0, y: -100, z: 0, yaw: 0, pitch: 0, m: 0 };
+            let remoteWalkPhase = 0, remoteSwingPhase = 0;
+
+            function ensureRemoteAvatar() {
+                if (remotePlayer || !scene) return;
+                const root = new THREE.Group();
+                const matSkin = new THREE.MeshLambertMaterial({ color: 0xf0b284 });
+                const matShirt = new THREE.MeshLambertMaterial({ color: 0x06b6d4 });
+                const matPants = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+                const matHair = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+
+                const head = new THREE.Group();
+                head.position.set(0, -0.22, 0);
+                const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), matSkin);
+                const hairBox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.48), matHair);
+                hairBox.position.y = 0.18;
+                head.add(headBox, hairBox);
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.68, 0.24), matShirt);
+                body.position.set(0, -0.79, 0);
+
+                const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.66, 0.2), matSkin);
+                armL.position.set(-0.34, -0.79, 0);
+                const armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.66, 0.2), matSkin);
+                armR.position.set(0.34, -0.79, 0);
+
+                const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matPants);
+                legL.position.set(-0.12, -1.46, 0);
+                const legR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matPants);
+                legR.position.set(0.12, -1.46, 0);
+
+                if (!scene.getObjectByName('p2p-light')) {
+                    const light = new THREE.AmbientLight(0xffffff, 1.1);
+                    light.name = 'p2p-light';
+                    scene.add(light);
+                }
+
+                root.add(head, body, armL, armR, legL, legR);
+                root.visible = false;
+                scene.add(root);
+                remotePlayer = { root, head, armL, armR, legL, legR };
+            }
+
+	            // =================================================================
+            // P2P МУЛЬТИПЛЕЕР — БЛОК 2: Синхронизация блоков и WebRTC
+            // =================================================================
+            const origSetWorldVoxel = setWorldVoxel;
+            setWorldVoxel = function(wx, wy, wz, id) {
+                origSetWorldVoxel(wx, wy, wz, id);
+                if (!isRemoteApplying && dc && dc.readyState === 'open') {
+                    dc.send(JSON.stringify({ t: 'b', x: Math.floor(wx), y: Math.floor(wy), z: Math.floor(wz), id }));
+                }
+            };
+
+            function setupDataChannel(channel) {
+                dc = channel;
+                dc.onopen = async () => {
+                    ensureRemoteAvatar();
+                    remotePlayer.root.visible = true;
+                    p2pBtn.classList.add('!border-green-400', '!text-green-300');
+                    p2pBtn.textContent = 'Сеть ✓';
+                    if (isHost) {
+                        const worldData = await exportWorldCode();
+                        dc.send(JSON.stringify({ t: 'init', code: worldData }));
+                    }
+                    if (activeModalMode === 'p2p') closeModal(true);
+                };
+                dc.onmessage = async (e) => {
+                    const msg = JSON.parse(e.data);
+                    if (msg.t === 'p') {
+                        remoteTarget = msg;
+                    } else if (msg.t === 'b') {
+                        isRemoteApplying = true;
+                        origSetWorldVoxel(msg.x, msg.y, msg.z, msg.id);
+                        isRemoteApplying = false;
+                    } else if (msg.t === 'init') {
+                        const myHotbar = JSON.stringify(hotbarSlots);
+                        const myInv = JSON.stringify(invSlots);
+                        await importWorldCode(msg.code);
+                        hotbarSlots = JSON.parse(myHotbar);
+                        invSlots = JSON.parse(myInv);
+                        updateHotbarUI();
+                        updateHeldItemModel();
+                    }
+                };
+                dc.onclose = () => {
+                    if (remotePlayer) remotePlayer.root.visible = false;
+                    p2pBtn.classList.remove('!border-green-400', '!text-green-300');
+                    p2pBtn.textContent = 'Сеть';
+                    dc = null;
+                };
+            }
+
+            function createPeer() {
+                if (pc) pc.close();
+                pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+                pc.ondatachannel = (e) => setupDataChannel(e.channel);
+                return pc;
+            }
+
+            function waitIceComplete(peer) {
+                return new Promise(resolve => {
+                    if (peer.iceGatheringState === 'complete') return resolve();
+                    const check = () => {
+                        if (peer.iceGatheringState === 'complete') {
+                            peer.removeEventListener('icegatheringstatechange', check);
+                            resolve();
+                        }
+                    };
+                    peer.addEventListener('icegatheringstatechange', check);
+                    setTimeout(resolve, 2500);
+                });
+            }
+
+            async function createRoomOffer() {
+                isHost = true;
+                const peer = createPeer();
+                setupDataChannel(peer.createDataChannel('mc-p2p'));
+                const offer = await peer.createOffer();
+                await peer.setLocalDescription(offer);
+                await waitIceComplete(peer);
+                return btoa(JSON.stringify(peer.localDescription));
+            }
+
+            async function joinRoomWithOffer(offerB64) {
+                isHost = false;
+                const peer = createPeer();
+                await peer.setRemoteDescription(JSON.parse(atob(offerB64.trim())));
+                const answer = await peer.createAnswer();
+                await peer.setLocalDescription(answer);
+                await waitIceComplete(peer);
+                return btoa(JSON.stringify(peer.localDescription));
+            }
+
+            async function acceptGuestAnswer(answerB64) {
+                if (!pc) return false;
+                await pc.setRemoteDescription(JSON.parse(atob(answerB64.trim())));
+                return true;
+            }
+
+	            // =================================================================
+            // P2P МУЛЬТИПЛЕЕР — БЛОК 3: Интерфейс окна подключения
+            // =================================================================
+            const origOpenModal = openModal;
+            openModal = async function(mode, useWorkbench = false) {
+                if (mode !== 'p2p') return origOpenModal(mode, useWorkbench);
+                if (!isPlaying) return;
+                isMiningActive = false; resetMiningState();
+                if (document.pointerLockElement === document.body && document.exitPointerLock) {
+                    try { document.exitPointerLock(); } catch (e) {}
+                }
+                activeModalMode = 'p2p'; pickedSlot = null; modalExtraBtn.classList.add('hidden');
+                modalTitle.textContent = 'P2P Мультиплеер (Без серверов)';
+
+                const connected = dc && dc.readyState === 'open';
+                if (connected) {
+                    modalBody.innerHTML = [
+                        '<div class="bg-green-950/60 border border-green-500/50 rounded-lg p-3 text-center">',
+                        '<div class="text-green-400 font-bold text-sm mb-1">Соединение установлено (' + (isHost ? 'Вы Хост' : 'Вы Гость') + ')</div>',
+                        '<p class="text-xs text-slate-300 mb-3">Блоки и перемещения синхронизируются в реальном времени.</p>',
+                        '<button id="p2p-disc-btn" class="px-4 py-2 bg-red-600 hover:bg-red-500 rounded font-bold text-xs">Отключиться</button>',
+                        '</div>'
+                    ].join('');
+                } else {
+                    modalBody.innerHTML = [
+                        '<div class="flex gap-1.5 mb-2.5">',
+                        '<button id="tab-host" class="flex-1 py-1.5 bg-sky-600 rounded font-bold text-xs">1. Создать комнату</button>',
+                        '<button id="tab-join" class="flex-1 py-1.5 bg-slate-700 rounded font-bold text-xs">2. Войти по коду</button>',
+                        '</div>',
+                        '<div id="p2p-pane" class="space-y-2 text-xs"></div>',
+                        '<div id="p2p-status" class="mt-2 text-xs text-amber-300 min-h-[16px]"></div>'
+                    ].join('');
+                }
+
+                uiModal.classList.remove('hidden'); uiModal.classList.add('flex');
+
+                if (connected) {
+                    $('p2p-disc-btn').onclick = () => { if (pc) pc.close(); closeModal(true); };
+                    return;
+                }
+
+                const copyText = (elId) => {
+                    const el = $(elId); el.select(); el.setSelectionRange(0, 99999);
+                    try { document.execCommand('copy'); $('p2p-status').textContent = 'Код скопирован в буфер обмена!'; } catch (e) {}
+                };
+
+                const renderHostTab = async () => {
+                    $('tab-host').className = 'flex-1 py-1.5 bg-sky-600 rounded font-bold text-xs';
+                    $('tab-join').className = 'flex-1 py-1.5 bg-slate-700 rounded font-bold text-xs';
+                    $('p2p-pane').innerHTML = [
+                        '<p class="text-slate-300">Шаг 1: Скопируйте код приглашения и отправьте другу:</p>',
+                        '<textarea id="p2p-offer-out" readonly class="w-full h-16 bg-slate-900 text-sky-400 border border-slate-600 rounded p-1.5 font-mono text-[10px] resize-none select-text">Генерация кода...</textarea>',
+                        '<button id="p2p-copy-offer" class="w-full py-1.5 bg-slate-700 hover:bg-slate-600 rounded font-bold">Скопировать код приглашения</button>',
+                        '<p class="text-slate-300 pt-1">Шаг 2: Вставьте ответный код от друга и нажмите «Подключить»:</p>',
+                        '<textarea id="p2p-answer-in" placeholder="Вставьте код-ответ друга сюда..." class="w-full h-16 bg-slate-900 text-green-400 border border-slate-600 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>',
+                        '<button id="p2p-connect-btn" class="w-full py-2 bg-green-600 hover:bg-green-500 rounded font-bold">Подключить игрока</button>'
+                    ].join('');
+                    $('p2p-offer-out').value = await createRoomOffer();
+                    $('p2p-copy-offer').onclick = () => copyText('p2p-offer-out');
+                    $('p2p-connect-btn').onclick = async () => {
+                        try {
+                            $('p2p-status').textContent = 'Подключение...';
+                            await acceptGuestAnswer($('p2p-answer-in').value);
+                        } catch (e) { $('p2p-status').textContent = 'Ошибка: неверный код-ответ!'; }
+                    };
+                };
+
+                const renderJoinTab = () => {
+                    $('tab-join').className = 'flex-1 py-1.5 bg-sky-600 rounded font-bold text-xs';
+                    $('tab-host').className = 'flex-1 py-1.5 bg-slate-700 rounded font-bold text-xs';
+                    $('p2p-pane').innerHTML = [
+                        '<p class="text-slate-300">Шаг 1: Вставьте код приглашения от хоста:</p>',
+                        '<textarea id="p2p-offer-in" placeholder="Вставьте код комнаты сюда..." class="w-full h-16 bg-slate-900 text-sky-400 border border-slate-600 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>',
+                        '<button id="p2p-gen-ans" class="w-full py-1.5 bg-sky-600 hover:bg-sky-500 rounded font-bold">Сгенерировать код-ответ</button>',
+                        '<p class="text-slate-300 pt-1">Шаг 2: Отправьте этот код-ответ хосту и дождитесь входа:</p>',
+                        '<textarea id="p2p-answer-out" readonly placeholder="Здесь появится ваш код-ответ..." class="w-full h-16 bg-slate-900 text-green-400 border border-slate-600 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>',
+                        '<button id="p2p-copy-ans" class="w-full py-1.5 bg-slate-700 hover:bg-slate-600 rounded font-bold">Скопировать код-ответ</button>'
+                    ].join('');
+                    $('p2p-gen-ans').onclick = async () => {
+                        try {
+                            $('p2p-status').textContent = 'Создание ответа...';
+                            $('p2p-answer-out').value = await joinRoomWithOffer($('p2p-offer-in').value);
+                            $('p2p-status').textContent = 'Готово! Отправьте код-ответ хосту.';
+                        } catch (e) { $('p2p-status').textContent = 'Ошибка: неверный код приглашения!'; }
+                    };
+                    $('p2p-copy-ans').onclick = () => copyText('p2p-answer-out');
+                };
+
+                $('tab-host').onclick = renderHostTab;
+                $('tab-join').onclick = renderJoinTab;
+                renderHostTab();
+            };
+
+            p2pBtn.onclick = e => {
+                e.stopPropagation();
+                if (isPlaying) activeModalMode === 'p2p' ? closeModal(true) : openModal('p2p');
+            };
+
+	            // =================================================================
+            // P2P МУЛЬТИПЛЕЕР — БЛОК 4: Синхронизация координат и анимация
+            // =================================================================
+            setInterval(() => {
+                if (dc && dc.readyState === 'open' && camera) {
+                    dc.send(JSON.stringify({
+                        t: 'p',
+                        x: +camera.position.x.toFixed(2),
+                        y: +camera.position.y.toFixed(2),
+                        z: +camera.position.z.toFixed(2),
+                        yaw: +yaw.toFixed(2),
+                        pitch: +pitch.toFixed(2),
+                        m: isMiningActive ? 1 : 0
+                    }));
+                }
+            }, 50);
+
+            let lastAnim = performance.now();
+            function updateRemotePlayerLoop(now) {
+                requestAnimationFrame(updateRemotePlayerLoop);
+                const dt = Math.min((now - lastAnim) / 1000, 0.1);
+                lastAnim = now;
+                if (!remotePlayer || !remotePlayer.root.visible) return;
+
+                const prevX = remotePlayer.root.position.x, prevZ = remotePlayer.root.position.z;
+                remotePlayer.root.position.lerp(new THREE.Vector3(remoteTarget.x, remoteTarget.y, remoteTarget.z), Math.min(1, dt * 14));
+                remotePlayer.root.rotation.y = remoteTarget.yaw;
+                remotePlayer.head.rotation.x = remoteTarget.pitch;
+
+                const speed = Math.hypot(remotePlayer.root.position.x - prevX, remotePlayer.root.position.z - prevZ) / Math.max(0.001, dt);
+                if (speed > 0.25) {
+                    remoteWalkPhase += dt * 10;
+                    const swing = Math.sin(remoteWalkPhase) * 0.65;
+                    remotePlayer.legL.rotation.x = swing;
+                    remotePlayer.legR.rotation.x = -swing;
+                    remotePlayer.armL.rotation.x = -swing * 0.7;
+                } else {
+                    remotePlayer.legL.rotation.x *= 0.8;
+                    remotePlayer.legR.rotation.x *= 0.8;
+                    remotePlayer.armL.rotation.x *= 0.8;
+                }
+
+                if (remoteTarget.m) {
+                    remoteSwingPhase += dt * 15;
+                    remotePlayer.armR.rotation.x = -1.1 + Math.sin(remoteSwingPhase) * 0.7;
+                } else {
+                    remotePlayer.armR.rotation.x = speed > 0.25 ? Math.sin(remoteWalkPhase) * 0.45 : remotePlayer.armR.rotation.x * 0.8;
+                }
+            }
+            requestAnimationFrame(updateRemotePlayerLoop);
+        })();
+
     </script>
+
+	<script>
+// =====================================================================
+// АВТОНОМНЫЙ МОДУЛЬ ПРОЦЕДУРНОЙ ОЗВУЧКИ (ВСТАВИТЬ ПЕРЕД </body>)
+// =====================================================================
+(() => {
+    const SFX = {
+        ctx: null, noiseBuf: null, enabled: true, stepTimer: 0, hitTick: 0,
+        lastX: null, lastZ: null,
+        init() {
+            if (!this.ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                this.ctx = new AC();
+                this.noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+                const d = this.noiseBuf.getChannelData(0);
+                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+        },
+        tone(f0, f1, dur, type = 'sine', gainVal = 0.14, delay = 0) {
+            if (!this.enabled || !this.ctx) return;
+            const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(f0, t);
+            if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+            g.gain.setValueAtTime(gainVal, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + dur);
+        },
+        noise(freq, q, dur, gainVal = 0.16, filterType = 'bandpass') {
+            if (!this.enabled || !this.ctx || !this.noiseBuf) return;
+            const t = this.ctx.currentTime, src = this.ctx.createBufferSource();
+            const flt = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            src.buffer = this.noiseBuf; flt.type = filterType;
+            flt.frequency.setValueAtTime(freq * (0.9 + Math.random() * 0.2), t); flt.Q.value = q;
+            g.gain.setValueAtTime(gainVal, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
+            src.start(t); src.stop(t + dur);
+        },
+        blockMat(id) {
+            if (id === 18) return [2400, 6, 0.14, 0.22, 'highpass']; // Стекло
+            if ([3,8,12,13,14,20,21,26,27,28,29,30].includes(id)) return [950, 2.2, 0.1, 0.2]; // Камень и руды
+            if ([4,6,7].includes(id)) return [520, 1.8, 0.11, 0.22]; // Дерево
+            return [320, 1.2, 0.12, 0.22]; // Земля, трава, песок, листва
+        },
+        hit(id) { const [f, q,, g, ft] = this.blockMat(id); this.noise(f * 1.15, q, 0.055, g * 0.55, ft); },
+        breakBlock(id) { const [f, q, d, g, ft] = this.blockMat(id); this.noise(f, q, d, g, ft); this.tone(150, 55, 0.09, 'triangle', 0.14); },
+        place(id) { const [f, q,, g] = this.blockMat(id); this.noise(f * 0.85, q, 0.07, g * 0.7); this.tone(240, 95, 0.075, 'triangle', 0.15); },
+        step(id) { const [f, q] = this.blockMat(id || 1); this.noise(f * 0.7, q, 0.05, 0.065); },
+        craft() { this.tone(523.25, 523.25, 0.09, 'triangle', 0.12, 0); this.tone(659.25, 659.25, 0.14, 'triangle', 0.12, 0.07); },
+        toolBreak() { this.noise(1400, 1.5, 0.16, 0.25); this.tone(190, 42, 0.18, 'sawtooth', 0.16); }
+    };
+
+    // 1. Добавляем кнопку управления звуком в верхнюю панель HUD
+    const hud = document.getElementById('top-hud'), rotBtn = document.getElementById('rotate-btn');
+    if (hud) {
+        const btn = document.createElement('button');
+        btn.id = 'sound-btn'; btn.className = 'hud-btn'; btn.textContent = 'Звук: ВКЛ';
+        btn.onclick = e => {
+            e.stopPropagation(); SFX.init(); SFX.enabled = !SFX.enabled;
+            btn.textContent = `Звук: ${SFX.enabled ? 'ВКЛ' : 'ВЫКЛ'}`;
+        };
+        hud.insertBefore(btn, rotBtn || null);
+    }
+
+    // 2. Разблокируем Web Audio API при первом клике/нажатии
+    ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => SFX.init(), { passive: true }));
+
+    // 3. Перехватываем установку/разрушение блоков, получение предметов и поломку инструментов
+    if (typeof setWorldVoxel === 'function') {
+        const origSet = setWorldVoxel;
+        setWorldVoxel = function(wx, wy, wz, id) {
+            const prev = typeof getWorldVoxel === 'function' ? baseBlockId(getWorldVoxel(wx, wy, wz)) : 0;
+            origSet.apply(this, arguments);
+            if (typeof isPlaying !== 'undefined' && isPlaying) {
+                const next = baseBlockId(id);
+                if (prev !== 0 && next === 0) SFX.breakBlock(prev);
+                else if (prev === 0 && next !== 0) SFX.place(next);
+            }
+        };
+    }
+
+    if (typeof addItem === 'function') {
+        const origAdd = addItem;
+        addItem = function() {
+            origAdd.apply(this, arguments);
+            if (typeof activeModalMode !== 'undefined' && (activeModalMode === 'craft' || activeModalMode === 'furnace')) {
+                SFX.craft();
+            }
+        };
+    }
+
+    if (typeof damageHeldTool === 'function') {
+        const origDmg = damageHeldTool;
+        damageHeldTool = function(slotIdx, amount = 1) {
+            const hadTool = typeof hotbarSlots !== 'undefined' && hotbarSlots[slotIdx];
+            origDmg.apply(this, arguments);
+            if (hadTool && !hotbarSlots[slotIdx]) SFX.toolBreak();
+        };
+    }
+
+    // 4. Фоновый цикл для звуков ударов при копании и шагов при движении
+    let prevT = performance.now();
+    function audioTick(now) {
+        requestAnimationFrame(audioTick);
+        const dt = Math.min((now - prevT) / 1000, 0.1); prevT = now;
+        if (typeof isPlaying === 'undefined' || !isPlaying || (typeof activeModalMode !== 'undefined' && activeModalMode)) return;
+
+        // Звук ударов киркой/рукой по блоку
+        if (typeof isMiningActive !== 'undefined' && isMiningActive && typeof getTargetHit === 'function') {
+            const hit = getTargetHit();
+            if (hit && (SFX.hitTick += dt) >= 0.22) { SFX.hitTick = 0; SFX.hit(hit.block); }
+        } else {
+            SFX.hitTick = 0.22;
+        }
+
+        // Звук шагов при перемещении по земле
+        if (typeof camera !== 'undefined' && typeof player !== 'undefined') {
+            const { x, y, z } = camera.position;
+            if (SFX.lastX !== null) {
+                const moved = Math.hypot(x - SFX.lastX, z - SFX.lastZ);
+                if (moved > 0.01 && player.canJump) {
+                    if ((SFX.stepTimer += dt) >= 0.34) {
+                        SFX.stepTimer = 0;
+                        const under = typeof getWorldVoxel === 'function' ? baseBlockId(getWorldVoxel(x, y - 1.75, z)) : 1;
+                        SFX.step(under);
+                    }
+                } else {
+                    SFX.stepTimer = 0.25;
+                }
+            }
+            SFX.lastX = x; SFX.lastZ = z;
+        }
+    }
+    requestAnimationFrame(audioTick);
+})();
+</script>
+
+    <script>
+        // =====================================================================
+        // ВЫПАДАЮЩЕЕ МЕНЮ (ШЕСТЕРЁНКА СПРАВА ОТ КНОПКИ ПОВОРОТА ЭКРАНА)
+        // =====================================================================
+        (() => {
+            const topHud = document.getElementById('top-hud');
+            const rotateBtn = document.getElementById('rotate-btn');
+            if (!topHud || !rotateBtn) return;
+
+            // 1. Обёртка для кнопки шестерёнки и выпадающего списка
+            const menuWrap = document.createElement('div');
+            menuWrap.className = 'relative inline-flex';
+
+            // 2. Кнопка с иконкой шестерёнки
+            const gearBtn = document.createElement('button');
+            gearBtn.id = 'settings-menu-btn';
+            gearBtn.title = 'Меню';
+            gearBtn.className = 'hud-btn !px-0 flex items-center justify-center';
+            gearBtn.style.width = 'calc(36px * var(--ui))';
+            gearBtn.disabled = rotateBtn.disabled;
+            gearBtn.innerHTML = [
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:calc(18px * var(--ui));height:calc(18px * var(--ui));">',
+                '<circle cx="12" cy="12" r="3"></circle>',
+                '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+                '</svg>'
+            ].join('');
+
+            // 3. Выпадающая панель с кнопками
+            const dropdown = document.createElement('div');
+            dropdown.id = 'settings-dropdown';
+            dropdown.className = 'hidden absolute right-0 top-[calc(100%+6px)] flex flex-col gap-1.5 p-2 bg-slate-900/90 border-2 border-white/40 rounded-xl shadow-2xl backdrop-blur-md min-w-[145px] z-50';
+
+            menuWrap.appendChild(gearBtn);
+            menuWrap.appendChild(dropdown);
+
+            // Вставляем строго справа от кнопки поворота экрана
+            rotateBtn.insertAdjacentElement('afterend', menuWrap);
+
+            // 4. Перенос второстепенных кнопок ("Сеть", "Код мира", "Новый") в выпадающее меню
+            const keepVisibleIds = new Set(['craft-open-btn', 'rotate-btn']);
+            const packButtons = () => {
+                [...topHud.children].forEach(el => {
+                    if (el.tagName === 'BUTTON' && !keepVisibleIds.has(el.id)) {
+                        el.classList.add('w-full', 'text-left', 'whitespace-nowrap');
+                        el.addEventListener('click', () => dropdown.classList.add('hidden'));
+                        dropdown.appendChild(el);
+                    }
+                });
+            };
+            packButtons();
+
+            // 5. Открытие и закрытие меню
+            gearBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                if (gearBtn.disabled) return;
+                dropdown.classList.toggle('hidden');
+            });
+
+            document.addEventListener('click', e => {
+                if (!menuWrap.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            // 6. Синхронизация разблокировки кнопки при нажатии "Играть" и индикатора "Сеть ✓"
+            const syncState = () => {
+                gearBtn.disabled = rotateBtn.disabled;
+                const p2pBtn = document.getElementById('p2p-open-btn');
+                if (p2pBtn) {
+                    const isOnline = p2pBtn.classList.contains('!border-green-400');
+                    gearBtn.classList.toggle('!border-green-400', isOnline);
+                    gearBtn.classList.toggle('!text-green-300', isOnline);
+                }
+            };
+
+            new MutationObserver(syncState).observe(rotateBtn, { attributes: true, attributeFilter: ['disabled'] });
+            new MutationObserver(() => { packButtons(); syncState(); }).observe(topHud, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        })();
+    </script>
+
 </body>
 </html>
