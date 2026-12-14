@@ -1140,8 +1140,8 @@
 
         onload = () => { init(); animate(); };
 
-	        // =====================================================================
-        // P2P МУЛЬТИПЛЕЕР — БЛОК 1: Кнопка, переменные и 3D-аватар
+        // =====================================================================
+        // P2P МУЛЬТИПЛЕЕР — БЛОК 1: Кнопка, 3D-аватар с глазами и предметом
         // =====================================================================
         (() => {
             const topHud = $('top-hud');
@@ -1155,7 +1155,8 @@
             }
 
             let pc = null, dc = null, isHost = false, isRemoteApplying = false;
-            let remotePlayer = null, remoteTarget = { x: 0, y: -100, z: 0, yaw: 0, pitch: 0, m: 0 };
+            let remotePlayer = null, lastRemoteHeldId = -1;
+            let remoteTarget = { x: 0, y: -100, z: 0, yaw: 0, pitch: 0, m: 0, h: 0 };
             let remoteWalkPhase = 0, remoteSwingPhase = 0;
 
             function ensureRemoteAvatar() {
@@ -1165,21 +1166,56 @@
                 const matShirt = new THREE.MeshLambertMaterial({ color: 0x06b6d4 });
                 const matPants = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
                 const matHair = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+                const matEyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const matEyePupil = new THREE.MeshBasicMaterial({ color: 0x1e3a8a });
 
+                // Голова, причёска и пиксельные глаза (передняя грань z = -0.23)
                 const head = new THREE.Group();
                 head.position.set(0, -0.22, 0);
                 const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), matSkin);
                 const hairBox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.48), matHair);
                 hairBox.position.y = 0.18;
-                head.add(headBox, hairBox);
+
+                const eyeGeo = new THREE.BoxGeometry(0.055, 0.055, 0.01);
+                const eyeLW = new THREE.Mesh(eyeGeo, matEyeWhite);
+                eyeLW.position.set(-0.125, -0.02, -0.232);
+                const eyeLP = new THREE.Mesh(eyeGeo, matEyePupil);
+                eyeLP.position.set(-0.07, -0.02, -0.232);
+
+                const eyeRW = new THREE.Mesh(eyeGeo, matEyeWhite);
+                eyeRW.position.set(0.125, -0.02, -0.232);
+                const eyeRP = new THREE.Mesh(eyeGeo, matEyePupil);
+                eyeRP.position.set(0.07, -0.02, -0.232);
+
+                head.add(headBox, hairBox, eyeLW, eyeLP, eyeRW, eyeRP);
 
                 const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.68, 0.24), matShirt);
                 body.position.set(0, -0.79, 0);
 
                 const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.66, 0.2), matSkin);
                 armL.position.set(-0.34, -0.79, 0);
-                const armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.66, 0.2), matSkin);
-                armR.position.set(0.34, -0.79, 0);
+
+                // Правая рука в группе с точкой вращения в плече + спрайт предмета
+                const armR = new THREE.Group();
+                armR.position.set(0.34, -0.52, 0);
+                const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.66, 0.2), matSkin);
+                armRMesh.position.set(0, -0.27, 0);
+                armR.add(armRMesh);
+
+                let heldMesh = null;
+                if (handSprite && handSprite.material && handSprite.material.map) {
+                    const heldMat = new THREE.MeshBasicMaterial({
+                        map: handSprite.material.map,
+                        transparent: true,
+                        alphaTest: 0.1,
+                        side: THREE.DoubleSide
+                    });
+                    heldMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), heldMat);
+                    heldMesh.position.set(0.02, -0.52, -0.22);
+                    heldMesh.rotation.set(0.15, Math.PI * 0.5, -0.35);
+                    heldMesh.visible = false;
+                    armR.add(heldMesh);
+                }
 
                 const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 0.22), matPants);
                 legL.position.set(-0.12, -1.46, 0);
@@ -1195,10 +1231,30 @@
                 root.add(head, body, armL, armR, legL, legR);
                 root.visible = false;
                 scene.add(root);
-                remotePlayer = { root, head, armL, armR, legL, legR };
+                remotePlayer = { root, head, armL, armR, legL, legR, heldMesh };
             }
 
-	            // =================================================================
+            function updateRemoteHeldItem(itemId) {
+                if (!remotePlayer || !remotePlayer.heldMesh || itemId === lastRemoteHeldId) return;
+                lastRemoteHeldId = itemId;
+                const item = ITEMS[itemId];
+                if (!item) {
+                    remotePlayer.heldMesh.visible = false;
+                    return;
+                }
+                const tile = item.tile, col = tile % 7, row = Math.floor(tile / 7);
+                const u0 = (col + 0.035) / 7, u1 = (col + 0.965) / 7;
+                const vTop = (row + 0.035) / 6, vBot = (row + 0.965) / 6;
+                const uv = remotePlayer.heldMesh.geometry.attributes.uv;
+                uv.setXY(0, u0, vTop);
+                uv.setXY(1, u1, vTop);
+                uv.setXY(2, u0, vBot);
+                uv.setXY(3, u1, vBot);
+                uv.needsUpdate = true;
+                remotePlayer.heldMesh.visible = true;
+            }
+
+            // =================================================================
             // P2P МУЛЬТИПЛЕЕР — БЛОК 2: Синхронизация блоков и WebRTC
             // =================================================================
             const origSetWorldVoxel = setWorldVoxel;
@@ -1242,6 +1298,7 @@
                 };
                 dc.onclose = () => {
                     if (remotePlayer) remotePlayer.root.visible = false;
+                    lastRemoteHeldId = -1;
                     p2pBtn.classList.remove('!border-green-400', '!text-green-300');
                     p2pBtn.textContent = 'Сеть';
                     dc = null;
@@ -1295,7 +1352,7 @@
                 return true;
             }
 
-	            // =================================================================
+            // =================================================================
             // P2P МУЛЬТИПЛЕЕР — БЛОК 3: Интерфейс окна подключения
             // =================================================================
             const origOpenModal = openModal;
@@ -1314,7 +1371,7 @@
                     modalBody.innerHTML = [
                         '<div class="bg-green-950/60 border border-green-500/50 rounded-lg p-3 text-center">',
                         '<div class="text-green-400 font-bold text-sm mb-1">Соединение установлено (' + (isHost ? 'Вы Хост' : 'Вы Гость') + ')</div>',
-                        '<p class="text-xs text-slate-300 mb-3">Блоки и перемещения синхронизируются в реальном времени.</p>',
+                        '<p class="text-xs text-slate-300 mb-3">Блоки, предметы в руках и перемещения синхронизируются.</p>',
                         '<button id="p2p-disc-btn" class="px-4 py-2 bg-red-600 hover:bg-red-500 rounded font-bold text-xs">Отключиться</button>',
                         '</div>'
                     ].join('');
@@ -1393,11 +1450,13 @@
                 if (isPlaying) activeModalMode === 'p2p' ? closeModal(true) : openModal('p2p');
             };
 
-	            // =================================================================
-            // P2P МУЛЬТИПЛЕЕР — БЛОК 4: Синхронизация координат и анимация
+            // =================================================================
+            // P2P МУЛЬТИПЛЕЕР — БЛОК 4: Синхронизация координат, предмета и рук
             // =================================================================
             setInterval(() => {
                 if (dc && dc.readyState === 'open' && camera) {
+                    const heldSt = hotbarSlots[selectedSlotIndex];
+                    const heldId = heldSt && heldSt.count > 0 ? heldSt.id : 0;
                     dc.send(JSON.stringify({
                         t: 'p',
                         x: +camera.position.x.toFixed(2),
@@ -1405,7 +1464,8 @@
                         z: +camera.position.z.toFixed(2),
                         yaw: +yaw.toFixed(2),
                         pitch: +pitch.toFixed(2),
-                        m: isMiningActive ? 1 : 0
+                        m: isMiningActive ? 1 : 0,
+                        h: heldId
                     }));
                 }
             }, 50);
@@ -1416,6 +1476,8 @@
                 const dt = Math.min((now - lastAnim) / 1000, 0.1);
                 lastAnim = now;
                 if (!remotePlayer || !remotePlayer.root.visible) return;
+
+                updateRemoteHeldItem(remoteTarget.h || 0);
 
                 const prevX = remotePlayer.root.position.x, prevZ = remotePlayer.root.position.z;
                 remotePlayer.root.position.lerp(new THREE.Vector3(remoteTarget.x, remoteTarget.y, remoteTarget.z), Math.min(1, dt * 14));
@@ -1437,9 +1499,12 @@
 
                 if (remoteTarget.m) {
                     remoteSwingPhase += dt * 15;
-                    remotePlayer.armR.rotation.x = -1.1 + Math.sin(remoteSwingPhase) * 0.7;
+                    remotePlayer.armR.rotation.x = 1.1 + Math.sin(remoteSwingPhase) * 0.7;
+                } else if (remoteTarget.h) {
+                    const walkBob = speed > 0.25 ? Math.sin(remoteWalkPhase) * 0.25 : 0;
+                    remotePlayer.armR.rotation.x = 0.45 + walkBob;
                 } else {
-                    remotePlayer.armR.rotation.x = speed > 0.25 ? Math.sin(remoteWalkPhase) * 0.45 : remotePlayer.armR.rotation.x * 0.8;
+                    remotePlayer.armR.rotation.x = speed > 0.25 ? -Math.sin(remoteWalkPhase) * 0.45 : remotePlayer.armR.rotation.x * 0.8;
                 }
             }
             requestAnimationFrame(updateRemotePlayerLoop);
@@ -1661,6 +1726,46 @@
 
             new MutationObserver(syncState).observe(rotateBtn, { attributes: true, attributeFilter: ['disabled'] });
             new MutationObserver(() => { packButtons(); syncState(); }).observe(topHud, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        })();
+    </script>
+	    <script>
+        // =====================================================================
+        // АВТОМАСШТАБ ВЕРХНЕЙ ПАНЕЛИ В ОДНУ СТРОКУ НА УЗКИХ ЭКРАНАХ
+        // =====================================================================
+        (() => {
+            const topBar = document.getElementById('top-bar');
+            const hudStats = document.getElementById('hud-stats');
+            const topHud = document.getElementById('top-hud');
+            if (!topBar || !hudStats || !topHud) return;
+
+            // Запрещаем перенос кнопок на вторую строку
+            topBar.classList.remove('flex-wrap');
+            topBar.classList.add('flex-nowrap', 'items-center');
+            topHud.classList.remove('flex-wrap');
+            topHud.classList.add('flex-nowrap');
+            hudStats.classList.add('whitespace-nowrap');
+
+            function fitTopBarScale() {
+                // Сначала даём стандартному resize-обработчику выставить базовый --ui
+                requestAnimationFrame(() => {
+                    const baseUi = parseFloat(document.documentElement.style.getPropertyValue('--ui')) || 1;
+                    const availableWidth = topBar.clientWidth;
+                    const neededWidth = hudStats.offsetWidth + topHud.offsetWidth + 8;
+
+                    if (neededWidth > availableWidth && availableWidth > 0) {
+                        const scale = Math.max(0.68, baseUi * (availableWidth / neededWidth) * 0.96);
+                        document.documentElement.style.setProperty('--ui', scale.toFixed(3));
+                    }
+                });
+            }
+
+            window.addEventListener('resize', fitTopBarScale);
+            window.addEventListener('orientationchange', () => setTimeout(fitTopBarScale, 150));
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', fitTopBarScale);
+
+            // Следим за изменением ширины счётчика координат (например, при уходе в минус или далеко от спавна)
+            new ResizeObserver(fitTopBarScale).observe(hudStats);
+            fitTopBarScale();
         })();
     </script>
 
