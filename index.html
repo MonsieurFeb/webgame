@@ -11,7 +11,7 @@
         * { user-select: none; -webkit-user-select: none; }
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #87CEEB; touch-action: none; }
         #app-wrapper.rotated { transform: translate(-50%, -50%) rotate(90deg); }
-        #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85); box-shadow: 0 0 2px #000; }
+        #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 2px #000; }
         #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
         #crosshair::after { top: 0; left: 8px; width: 2px; height: 18px; }
         .item-icon { width: calc(24px * var(--ui)); height: calc(24px * var(--ui)); background-size: cover; image-rendering: pixelated; border-radius: 3px; }
@@ -20,7 +20,7 @@
         .hud-btn:active, .t-btn:active, .a-btn:active { transform: scale(.95); }
         #rotate-btn { width: calc(36px * var(--ui)); }
         #rotate-btn svg { width: calc(18px * var(--ui)); height: calc(18px * var(--ui)); }
-        #hud-stats { font-size: calc(11px * var(--ui)); padding: calc(6px * var(--ui)) calc(10px * var(--ui)); }
+        #hud-stats { font-size: calc(11px * var(--ui)); padding: calc(5px * var(--ui)) calc(9px * var(--ui)); }
         #hotbar { bottom: calc(12px * var(--ui)); padding: calc(6px * var(--ui)); gap: calc(6px * var(--ui)); }
         #modal-card { max-width: calc(490px * var(--ui)); padding: calc(14px * var(--ui)); }
         #modal-title { font-size: calc(14px * var(--ui)); }
@@ -45,11 +45,12 @@
         #app-wrapper.is-landscape .action-pad { bottom: 12px; right: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
         #app-wrapper.is-landscape #btn-jump { grid-column: span 2; }
         #app-wrapper.is-landscape .a-btn { padding: 7px 10px; }
+        #app-wrapper.not-started #top-hud, #app-wrapper.not-started #hotbar, #app-wrapper.not-started #mobile-controls { pointer-events: none !important; opacity: .45; }
         @media (max-width: 960px), (pointer: coarse) { #mobile-controls { display: block !important; } }
     </style>
 </head>
 <body class="font-sans">
-    <div id="app-wrapper" class="fixed top-0 left-0 w-screen h-screen overflow-hidden bg-[#87CEEB] origin-center">
+    <div id="app-wrapper" class="not-started fixed top-0 left-0 w-screen h-screen overflow-hidden bg-[#87CEEB] origin-center">
         <div id="game-container" class="absolute inset-0 w-full h-full"></div>
         <div id="crosshair" class="absolute top-1/2 left-1/2 w-[18px] h-[18px] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10"></div>
 
@@ -58,17 +59,18 @@
         </div>
         <div id="interact-hint" class="hidden absolute top-[calc(50%+22px)] left-1/2 -translate-x-1/2 bg-black/70 text-yellow-300 text-xs font-bold px-2.5 py-1 rounded pointer-events-none z-20 whitespace-nowrap"></div>
 
-        <div id="hud-stats" class="absolute top-3 left-3 bg-black/55 text-sky-100 font-mono leading-snug rounded border border-white/25 pointer-events-none z-25 backdrop-blur-sm">
-            XYZ: <span id="stat-pos">8.5, 38.8, 8.5</span><br>FPS: <span id="stat-fps">60</span>
-        </div>
-
-        <div class="absolute top-3 right-3 flex gap-1.5 z-40 flex-wrap justify-end">
-            <button id="craft-open-btn" class="hud-btn">Инвентарь (E)</button>
-            <button id="save-open-btn" class="hud-btn">Код мира</button>
-            <button id="new-world-btn" class="hud-btn">Новый</button>
-            <button id="rotate-btn" title="Повернуть экран" class="hud-btn !px-0 flex items-center justify-center">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01M21 12a9 9 0 0 0-9-9"/><polyline points="16 3 12 3 12 7"/></svg>
-            </button>
+        <div id="top-bar" class="absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-40">
+            <div id="hud-stats" class="bg-black/55 text-sky-100 font-mono leading-snug rounded-lg border border-white/25 backdrop-blur-sm shrink-0">
+                XYZ: <span id="stat-pos">8.5, 38.8, 8.5</span><br>FPS: <span id="stat-fps">60</span>
+            </div>
+            <div id="top-hud" class="flex gap-1.5 flex-wrap justify-end pointer-events-auto ml-auto">
+                <button id="craft-open-btn" disabled class="hud-btn">Инвентарь (E)</button>
+                <button id="save-open-btn" disabled class="hud-btn">Код мира</button>
+                <button id="new-world-btn" disabled class="hud-btn">Новый</button>
+                <button id="rotate-btn" disabled title="Повернуть экран" class="hud-btn !px-0 flex items-center justify-center">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01M21 12a9 9 0 0 0-9-9"/><polyline points="16 3 12 3 12 7"/></svg>
+                </button>
+            </div>
         </div>
 
         <div id="ui-modal" class="hidden fixed inset-0 bg-black/75 z-50 items-center justify-center p-3">
@@ -92,13 +94,13 @@
                 <div id="btn-right" class="t-btn top-[38px] right-0">D</div>
             </div>
             <div class="action-pad absolute bottom-20 right-4 flex flex-col gap-2 pointer-events-auto">
-                <button id="btn-jump" class="a-btn">Прыжок</button>
-                <button id="btn-break" class="a-btn">Ломать</button>
-                <button id="btn-place" class="a-btn">Ставить</button>
+                <button id="btn-jump" disabled class="a-btn">Прыжок</button>
+                <button id="btn-break" disabled class="a-btn">Ломать</button>
+                <button id="btn-place" disabled class="a-btn">Ставить</button>
             </div>
         </div>
 
-        <div id="overlay" class="absolute inset-0 bg-black/65 flex flex-col items-center justify-center text-white z-30 text-center p-5">
+        <div id="overlay" class="absolute inset-0 bg-black/65 flex flex-col items-center justify-center text-white z-50 text-center p-5">
             <h1 class="text-3xl md:text-4xl font-bold mb-2.5 tracking-wider drop-shadow-[2px_2px_0_#000]">ВЕБ МАЙНКРАФТ</h1>
             <p class="max-w-lg text-sm text-gray-200 leading-relaxed mb-5">
                 Исследуйте <b>глубокие пещеры</b>, добывайте <b>уголь</b>, <b>железо</b>, <b>золото</b> и <b>алмазы</b>, куйте <b>золотую</b> и <b>алмазную кирки</b>, выплавляйте <b>железные</b>, <b>золотые</b> и <b>алмазные блоки</b>.<br>
@@ -116,28 +118,26 @@
         const isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
         const requestGamePointerLock = () => { if (!isMobile && document.body.requestPointerLock) try { document.body.requestPointerLock()?.catch?.(() => {}); } catch (e) {} };
 
-        // [name, placeable, tile, toolType, speed, tier, fuelPower, maxDur]
+        // Единая таблица предметов: [name, placeable, tile, toolType, speed, tier, fuelPower, maxDur, hardness:[time, prefTool, minTier], smeltOutId]
         const ITEMS = Object.fromEntries([
-            [1,['Трава',1,1]], [2,['Земля',1,2]], [3,['Камень',1,3]], [4,['Бревно',1,5,0,0,0,2]],
-            [5,['Листва',1,6]], [6,['Доски',1,7,0,0,0,2]], [7,['Верстак',1,8]], [8,['Булыжник',1,10]],
+            [1,['Трава',1,1,0,0,0,0,0,[.65,'pickaxe',0]]], [2,['Земля',1,2,0,0,0,0,0,[.55,'pickaxe',0]]],
+            [3,['Камень',1,3,0,0,0,0,0,[2.8,'pickaxe',1]]], [4,['Бревно',1,5,0,0,0,2,0,[3.4,'axe',0],15]],
+            [5,['Листва',1,6,0,0,0,0,0,[.25,'shears',0]]], [6,['Доски',1,7,0,0,0,2,0,[3.0,'axe',0]]],
+            [7,['Верстак',1,8,0,0,0,0,0,[3.2,'axe',0]]], [8,['Булыжник',1,10,0,0,0,0,0,[3.1,'pickaxe',1],3]],
             [9,['Палки',0,15,0,0,0,1]], [10,['Деревянная кирка',0,16,'pickaxe',3.2,1,0,32]],
-            [11,['Каменная кирка',0,17,'pickaxe',5.5,2,0,75]], [12,['Печка',1,11]], [13,['Угольная руда',1,13]],
-            [14,['Железная руда',1,14]], [15,['Уголь',0,19,0,0,0,4]], [16,['Железный слиток',0,20]],
-            [17,['Железная кирка',0,18,'pickaxe',8.5,3,0,160]], [18,['Стекло',1,21]], [19,['Песок',1,22]],
-            [20,['Золотая руда',1,23]], [21,['Алмазная руда',1,24]], [22,['Алмаз',0,25]], [23,['Золотой слиток',0,26]],
+            [11,['Каменная кирка',0,17,'pickaxe',5.5,2,0,75]], [12,['Печка',1,11,0,0,0,0,0,[3.2,'pickaxe',1]]],
+            [13,['Угольная руда',1,13,0,0,0,0,0,[3.2,'pickaxe',1]]], [14,['Железная руда',1,14,0,0,0,0,0,[3.8,'pickaxe',2],16]],
+            [15,['Уголь',0,19,0,0,0,4]], [16,['Железный слиток',0,20]],
+            [17,['Железная кирка',0,18,'pickaxe',8.5,3,0,160]], [18,['Стекло',1,21,0,0,0,0,0,[.35,0,0]]],
+            [19,['Песок',1,22,0,0,0,0,0,[.5,'pickaxe',0],18]], [20,['Золотая руда',1,23,0,0,0,0,0,[4.0,'pickaxe',3],23]],
+            [21,['Алмазная руда',1,24,0,0,0,0,0,[4.6,'pickaxe',3]]], [22,['Алмаз',0,25]], [23,['Золотой слиток',0,26]],
             [24,['Золотая кирка',0,27,'pickaxe',12.5,2,0,24]], [25,['Алмазная кирка',0,28,'pickaxe',11.0,4,0,420]],
-            [26,['Золотой блок',1,29]], [27,['Алмазный блок',1,30]], [28,['Угольный блок',1,31,0,0,0,12]],
-            [29,['Железный блок',1,32]], [30,['Песчаник',1,33]], [31,['Деревянный топор',0,34,'axe',3.6,1,0,32]],
+            [26,['Золотой блок',1,29,0,0,0,0,0,[3.6,'pickaxe',3]]], [27,['Алмазный блок',1,30,0,0,0,0,0,[4.5,'pickaxe',3]]],
+            [28,['Угольный блок',1,31,0,0,0,12,0,[3.4,'pickaxe',1]]], [29,['Железный блок',1,32,0,0,0,0,0,[3.8,'pickaxe',2]]],
+            [30,['Песчаник',1,33,0,0,0,0,0,[1.6,'pickaxe',1]]], [31,['Деревянный топор',0,34,'axe',3.6,1,0,32]],
             [32,['Каменный топор',0,35,'axe',5.8,2,0,75]], [33,['Железный топор',0,36,'axe',8.8,3,0,160]],
             [34,['Золотой топор',0,37,'axe',12.8,2,0,24]], [35,['Алмазный топор',0,38,'axe',11.3,4,0,420]]
-        ].map(([id, [name, placeable, tile, toolType, speed, tier, fuelPower, maxDur]]) => [id, { name, placeable: !!placeable, tile, toolType, speed, tier, fuelPower, maxDur }]));
-
-        const BLOCK_HARDNESS = {
-            1:[.65,'pickaxe',0], 2:[.55,'pickaxe',0], 3:[2.8,'pickaxe',1], 4:[3.4,'axe',0], 5:[.25,'shears',0],
-            6:[3.0,'axe',0], 7:[3.2,'axe',0], 8:[3.1,'pickaxe',1], 12:[3.2,'pickaxe',1], 13:[3.2,'pickaxe',1], 14:[3.8,'pickaxe',2],
-            18:[.35,0,0], 19:[.5,'pickaxe',0], 20:[4.0,'pickaxe',3], 21:[4.6,'pickaxe',3], 26:[3.6,'pickaxe',3], 27:[4.5,'pickaxe',3],
-            28:[3.4,'pickaxe',1], 29:[3.8,'pickaxe',2], 30:[1.6,'pickaxe',1]
-        };
+        ].map(([id, [name, placeable, tile, toolType, speed, tier, fuelPower, maxDur, hard, smeltOut]]) => [id, { name, placeable: !!placeable, tile, toolType, speed, tier, fuelPower, maxDur, hard: hard || [1, 0, 0], smeltOut }]));
 
         const FACE_TEX_OVERRIDE = { 1:[1,1,0,2,1,1], 4:[4,4,5,5,4,4], 7:[9,9,8,7,9,9], 12:[12,12,12,12,12,11] };
         const baseBlockId = v => v & 31;
@@ -150,15 +150,12 @@
             return FACE_TEX_OVERRIDE[b] ? FACE_TEX_OVERRIDE[b][fIdx] : (ITEMS[b]?.tile ?? 3);
         }
 
-        // Ячейки хранят объекты { id, count, dur } или null; trashSlot — слот удаления в строке хотбара инвентаря
         let hotbarSlots = new Array(7).fill(null), invSlots = new Array(27).fill(null), trashSlot = null;
         const COMPACT_BLOCKS = [[15,28,'Уголь (×9)','1 Угольный блок ➔ 9 Угля','9 Угля ➔ Угольный блок'],[16,29,'Железные слитки (×9)','1 Железный блок ➔ 9 Слитков','9 Железных слитков ➔ Железный блок'],[23,26,'Золотые слитки (×9)','1 Золотой блок ➔ 9 Слитков','9 Золотых слитков ➔ Золотой блок'],[22,27,'Алмазы (×9)','1 Алмазный блок ➔ 9 Алмазов','9 Алмазов ➔ Алмазный блок']];
         const TOOL_SETS = [[6,31,10,'3 Доски + 2 Палки ➔ Дер.'],[8,32,11,'3 Булыжника + 2 Палки ➔ Кам.'],[16,33,17,'3 Жел. слитка + 2 Палки ➔ Жел.'],[23,34,24,'3 Зол. слитка + 2 Палки ➔ Зол.'],[22,35,25,'3 Алмаза + 2 Палки ➔ Алм.']];
         const RECIPES = [
-            ['Доски (×4)',6,4,2,[4,0,0,0],'1 Бревно ➔ 4 Доски'],
-            ['Песчаник (×1)',30,1,2,[19,19,19,19],'4 Песка ➔ Песчаник'],
-            ['Песок (×4)',19,4,2,[30,0,0,0],'1 Песчаник ➔ 4 Песка'],
-            ['Верстак (×1)',7,1,2,[6,6,6,6],'4 Доски ➔ Верстак'],
+            ['Доски (×4)',6,4,2,[4,0,0,0],'1 Бревно ➔ 4 Доски'], ['Песчаник (×1)',30,1,2,[19,19,19,19],'4 Песка ➔ Песчаник'],
+            ['Песок (×4)',19,4,2,[30,0,0,0],'1 Песчаник ➔ 4 Песка'], ['Верстак (×1)',7,1,2,[6,6,6,6],'4 Доски ➔ Верстак'],
             ['Палки (×4)',9,4,2,[6,0,6,0],'2 Доски ➔ 4 Палки'],
             ...COMPACT_BLOCKS.map(([it, blk, name, hint]) => [name, it, 9, 2, [blk,0,0,0], hint]),
             ['Печка (×1)',12,1,3,[8,8,8,8,0,8,8,8,8],'8 Булыжников по кругу ➔ Печка'],
@@ -167,8 +164,6 @@
             ...TOOL_SETS.map(([m,, pick, p]) => [ITEMS[pick].name, pick, 1, 3, [m,m,m,0,9,0,0,9,0], `${p} кирка`])
         ].map(([name, outId, outCount, gridSize, pattern, hint]) => ({ name, outId, outCount, gridSize, pattern, hint }));
 
-        const SMELT_RECIPES = { 14:{outId:16,outCount:1}, 20:{outId:23,outCount:1}, 19:{outId:18,outCount:1}, 8:{outId:3,outCount:1}, 4:{outId:15,outCount:1} };
-
         const itemIconDataURLs = {};
         const isToolItem = id => Boolean(ITEMS[id]?.maxDur);
         const allStorageSlots = () => [...hotbarSlots, ...invSlots];
@@ -176,31 +171,27 @@
         const getStackDurRatio = st => (!st || !ITEMS[st.id]?.maxDur) ? null : Math.max(0, Math.min(1, st.dur / ITEMS[st.id].maxDur));
         const durBarColor = r => r > .5 ? '#4ade80' : (r > .25 ? '#facc15' : '#ef4444');
         const durBarHTML = st => { const r = getStackDurRatio(st); return (r !== null && r < 1) ? `<div class="absolute bottom-0.5 left-1 right-1 h-1 bg-black/80 rounded-sm overflow-hidden"><div style="width:${r*100}%;background:${durBarColor(r)}" class="h-full"></div></div>` : ''; };
+        const iconStyle = id => id && itemIconDataURLs[id] ? `background-image:url('${itemIconDataURLs[id]}')` : '';
 
         function findFreeSlot() {
-            const hb = hotbarSlots.indexOf(null);
-            if (hb !== -1) return { arr: hotbarSlots, idx: hb };
-            const iv = invSlots.indexOf(null);
-            return iv !== -1 ? { arr: invSlots, idx: iv } : null;
+            let i = hotbarSlots.indexOf(null);
+            if (i !== -1) return { arr: hotbarSlots, idx: i };
+            i = invSlots.indexOf(null);
+            return i !== -1 ? { arr: invSlots, idx: i } : null;
         }
 
         function addItem(id, count = 1, customDur = null) {
             if (!ITEMS[id] || count <= 0) return;
             if (isToolItem(id)) {
                 for (let n = 0; n < count; n++) {
-                    const free = findFreeSlot();
-                    if (!free) break;
+                    const free = findFreeSlot(); if (!free) break;
                     const maxD = ITEMS[id].maxDur;
-                    const d = customDur ? Math.max(1, Math.min(maxD, customDur)) : maxD;
-                    free.arr[free.idx] = { id, count: 1, dur: d };
+                    free.arr[free.idx] = { id, count: 1, dur: customDur ? Math.max(1, Math.min(maxD, customDur)) : maxD };
                 }
             } else {
                 const existing = allStorageSlots().find(st => st && st.id === id);
                 if (existing) existing.count += count;
-                else {
-                    const free = findFreeSlot();
-                    if (free) free.arr[free.idx] = { id, count, dur: 0 };
-                }
+                else { const free = findFreeSlot(); if (free) free.arr[free.idx] = { id, count, dur: 0 }; }
             }
             updateHotbarUI(); updateHeldItemModel();
         }
@@ -208,39 +199,31 @@
         function removeItem(id, count = 1) {
             if (getItemCount(id) < count) return false;
             let left = count;
-            for (const arr of [invSlots, hotbarSlots]) {
-                for (let i = arr.length - 1; i >= 0 && left > 0; i--) {
-                    const st = arr[i];
-                    if (st && st.id === id) {
-                        const take = Math.min(st.count, left);
-                        st.count -= take; left -= take;
-                        if (st.count <= 0) arr[i] = null;
+            for (const arr of [invSlots, hotbarSlots])
+                for (let i = arr.length - 1; i >= 0 && left > 0; i--)
+                    if (arr[i]?.id === id) {
+                        const take = Math.min(arr[i].count, left);
+                        arr[i].count -= take; left -= take;
+                        if (arr[i].count <= 0) arr[i] = null;
                     }
-                }
-            }
             updateHotbarUI(); updateHeldItemModel(); return true;
         }
 
         function consumeSlotItem(arr, idx, amount = 1) {
             const st = arr[idx];
             if (!st || st.count < amount) return false;
-            st.count -= amount;
-            if (st.count <= 0) arr[idx] = null;
+            if ((st.count -= amount) <= 0) arr[idx] = null;
             updateHotbarUI(); updateHeldItemModel(); return true;
         }
 
         function damageHeldTool(slotIdx, amount = 1) {
             const st = hotbarSlots[slotIdx];
             if (!st || !isToolItem(st.id)) return;
-            st.dur -= amount;
-            if (st.dur <= 0) { hotbarSlots[slotIdx] = null; updateHeldItemModel(); }
+            if ((st.dur -= amount) <= 0) { hotbarSlots[slotIdx] = null; updateHeldItemModel(); }
             updateHotbarUI();
         }
 
-        function resetDefaultInventory() {
-            hotbarSlots.fill(null); invSlots.fill(null); trashSlot = null;
-            updateHotbarUI(); updateHeldItemModel();
-        }
+        function resetDefaultInventory() { hotbarSlots.fill(null); invSlots.fill(null); trashSlot = null; updateHotbarUI(); updateHeldItemModel(); }
 
         // =====================================================================
         // TEXTURE ATLAS 112x96 (7x6 ТАЙЛОВ, BASE36 RLE-ПАТТЕРНЫ)
@@ -375,15 +358,12 @@
             return texture;
         }
 
-        const iconStyle = id => id && itemIconDataURLs[id] ? `background-image:url('${itemIconDataURLs[id]}')` : '';
-
         // =====================================================================
         // ВОКСЕЛЬНЫЙ ДВИЖОК (ВЫСОТА 64, ГЛУБОКИЕ ШАХТЫ И ПЕЩЕРЫ)
         // =====================================================================
         const chunkVoxels = new Map(), chunkMeshes = new Map(), pendingMeshRequests = new Set(), modifiedBlocks = new Map(), taskQueue = [];
         const chunkKey = (cx, cz) => `${cx},${cz}`;
         const vIdx = (x, y, z) => x + z * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE;
-
         const getSurfaceHeightAt = (wx, wz, seed) => {
             const ox = seed * 13.37, oz = seed * 29.71;
             return Math.floor(34 + Math.sin((wx + ox) * .09) * 3.5 + Math.cos((wz + oz) * .09) * 3.5 + Math.sin((wx + wz + ox) * .045) * 3.0);
@@ -393,21 +373,15 @@
 
         function isCaveAt(wx, y, wz, ox, oz) {
             if (y <= 1) return false;
-            const tilt = y * 0.42;
+            const tilt = y * .42;
             const t1 = Math.sin((wx + ox + tilt) * .075 + Math.cos((wz + oz) * .065) * 1.5) + Math.cos(y * .14 + (wz + oz) * .055);
             const t2 = Math.cos((wz + oz - tilt) * .075 - Math.sin((wx + ox) * .065) * 1.5) + Math.sin(y * .13 - (wx + ox) * .055);
             if (Math.abs(t1) < .29 && Math.abs(t2) < .29) return true;
-            if (y >= 3 && y <= 24) {
-                const cavern = Math.sin((wx + ox) * .11 + y * .06) * Math.cos((wz + oz) * .11 - y * .06) + Math.sin(y * .28 + (wx + wz + ox) * .07) * .75;
-                if (cavern > (y <= 12 ? .76 : .84)) return true;
-            }
-            return false;
+            return y >= 3 && y <= 24 && (Math.sin((wx + ox) * .11 + y * .06) * Math.cos((wz + oz) * .11 - y * .06) + Math.sin(y * .28 + (wx + wz + ox) * .07) * .75) > (y <= 12 ? .76 : .84);
         }
 
         function generateChunkVoxels(cx, cz, seed) {
-            const voxels = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
-            const ox = seed * 13.37, oz = seed * 29.71;
-
+            const voxels = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE), ox = seed * 13.37, oz = seed * 29.71;
             for (let x = 0; x < CHUNK_SIZE; x++) for (let z = 0; z < CHUNK_SIZE; z++) {
                 const wx = cx * CHUNK_SIZE + x, wz = cz * CHUNK_SIZE + z, h = getSurfaceHeightAt(wx, wz, seed);
                 const inHouseZone = (cx === 0 && cz === 0 && x >= 2 && x <= 14 && z >= 2 && z <= 14);
@@ -419,8 +393,7 @@
                     if (y === h) voxels[vIdx(x, y, z)] = isSandPatch ? 19 : 1;
                     else if (y >= h - 3) voxels[vIdx(x, y, z)] = 2;
                     else {
-                        const r = hash3D(wx, y, wz, seed);
-                        const coal = .024, iron = y <= 14 ? .026 : (y <= 26 ? .015 : .006), gold = y < 15 ? .016 : 0, diam = y < 7 ? .011 : 0;
+                        const r = hash3D(wx, y, wz, seed), coal = .024, iron = y <= 14 ? .026 : (y <= 26 ? .015 : .006), gold = y < 15 ? .016 : 0, diam = y < 7 ? .011 : 0;
                         voxels[vIdx(x, y, z)] = r < coal ? 13 : (r < coal + iron ? 14 : (r < coal + iron + gold ? 20 : (r < coal + iron + gold + diam ? 21 : 3)));
                     }
                 }
@@ -430,18 +403,17 @@
                         if (Math.abs(lx) + Math.abs(lz) + Math.abs(ly - 4) <= 3 && !voxels[vIdx(x + lx, h + ly, z + lz)]) voxels[vIdx(x + lx, h + ly, z + lz)] = 5;
                 }
             }
-
             if (cx === 0 && cz === 0) {
                 const floorY = getSurfaceHeightAt(8, 8, seed) + 1;
                 for (let hx = 4; hx <= 12; hx++) for (let hz = 4; hz <= 12; hz++) {
                     for (let gy = 2; gy < floorY; gy++) if (!voxels[vIdx(hx, gy, hz)]) voxels[vIdx(hx, gy, hz)] = 2;
                     for (let cy = floorY; cy < Math.min(CHUNK_HEIGHT, floorY + 10); cy++) voxels[vIdx(hx, cy, hz)] = 0;
-                    const inBox = (hx >= 5 && hx <= 11 && hz >= 5 && hz <= 11), isWall = inBox && (hx === 5 || hx === 11 || hz === 5 || hz === 11), isCorner = (hx === 5 || hx === 11) && (hz === 5 || hz === 11);
+                    const inBox = hx >= 5 && hx <= 11 && hz >= 5 && hz <= 11, isWall = inBox && (hx === 5 || hx === 11 || hz === 5 || hz === 11), isCorner = (hx === 5 || hx === 11) && (hz === 5 || hz === 11);
                     if (inBox) {
                         voxels[vIdx(hx, floorY, hz)] = 8;
                         if (isWall) for (let wy = 1; wy <= 3 && floorY + wy < CHUNK_HEIGHT; wy++) {
-                            const isDoor = (hx === 8 && hz === 5 && (wy === 1 || wy === 2));
-                            const isGlass = (wy === 2 && ((hz === 5 && (hx === 6 || hx === 10)) || (hz === 11 && hx >= 7 && hx <= 9) || ((hx === 5 || hx === 11) && (hz === 7 || hz === 9))));
+                            const isDoor = hx === 8 && hz === 5 && (wy === 1 || wy === 2);
+                            const isGlass = wy === 2 && ((hz === 5 && (hx === 6 || hx === 10)) || (hz === 11 && hx >= 7 && hx <= 9) || ((hx === 5 || hx === 11) && (hz === 7 || hz === 9)));
                             voxels[vIdx(hx, floorY + wy, hz)] = isDoor ? 0 : (isGlass ? 18 : (isCorner ? 4 : 6));
                         }
                     }
@@ -567,7 +539,7 @@
                     vec2 t = fract(vLocalUV);
                     if (vLocalUV.x > 0.0 && t.x < .001) t.x = .999;
                     if (vLocalUV.y > 0.0 && t.y < .001) t.y = .999;
-                    float id = floor(vTexId + 0.5);
+                    float id = floor(vTexId + .5);
                     vec2 uv = (vec2(mod(id, 7.0), floor(id / 7.0)) + clamp(t, .035, .965)) / vec2(7.0, 6.0);
                     vec4 texel = texture2D(uAtlas, uv);
                     if (texel.a < ${isGlassPass ? '.05' : '.5'}) discard;
@@ -576,7 +548,7 @@
         });
 
         // =====================================================================
-        // ОЧЕРЕДЬ ЗАРАСТАНИЯ ЗЕМЛИ, ОБЛАКА И РУКА СО СПРАЙТОМ ИЗ АТЛАСА
+        // ЗАРАСТАНИЕ ЗЕМЛИ, ОБЛАКА И РУКА СО СПРАЙТОМ
         // =====================================================================
         const dirtGrowQueue = new Map();
         function enqueueDirtGrow(wx, wy, wz, now = performance.now()) {
@@ -613,10 +585,7 @@
 
         function setupFirstPersonHand(atlasTex) {
             handGroup = new THREE.Group(); handGroup.position.set(.42, -.34, -.58); handGroup.rotation.set(.2, -.5, .15);
-            handSprite = new THREE.Mesh(
-                new THREE.PlaneGeometry(.34, .34),
-                new THREE.MeshBasicMaterial({ map: atlasTex, transparent: true, alphaTest: .1, side: THREE.DoubleSide })
-            );
+            handSprite = new THREE.Mesh(new THREE.PlaneGeometry(.34, .34), new THREE.MeshBasicMaterial({ map: atlasTex, transparent: true, alphaTest: .1, side: THREE.DoubleSide }));
             handSprite.position.set(-.02, .06, .04); handSprite.rotation.set(-.1, .35, .1);
             handDefault = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, .36), new THREE.MeshBasicMaterial({ color: 0xf0b284 }));
             handDefault.position.set(.04, -.04, .08);
@@ -626,19 +595,17 @@
         function updateHeldItemModel() {
             if (!handGroup) return;
             const st = hotbarSlots[selectedSlotIndex], has = st && st.count > 0 && ITEMS[st.id];
-            handSprite.visible = Boolean(has);
-            handDefault.visible = !has;
+            handSprite.visible = Boolean(has); handDefault.visible = !has;
             if (has) {
                 const tile = ITEMS[st.id].tile, col = tile % 7, row = Math.floor(tile / 7);
                 const u0 = (col + .035) / 7, u1 = (col + .965) / 7, vTop = (row + .035) / 6, vBot = (row + .965) / 6;
                 const uv = handSprite.geometry.attributes.uv;
-                uv.setXY(0, u0, vTop); uv.setXY(1, u1, vTop); uv.setXY(2, u0, vBot); uv.setXY(3, u1, vBot);
-                uv.needsUpdate = true;
+                uv.setXY(0, u0, vTop); uv.setXY(1, u1, vTop); uv.setXY(2, u0, vBot); uv.setXY(3, u1, vBot); uv.needsUpdate = true;
             }
         }
 
         // =====================================================================
-        // УНИВЕРСАЛЬНОЕ МОДАЛЬНОЕ ОКНО
+        // УНИВЕРСАЛЬНОЕ МОДАЛЬНОЕ ОКНО (КРАФТ, ПЕЧКА, КОД МИРА)
         // =====================================================================
         const uiModal = $('ui-modal'), modalTitle = $('modal-title'), modalBody = $('modal-body'), modalExtraBtn = $('modal-extra-btn');
         let activeModalMode = null, craftGridSize = 2, craftSlots = [], pickedSlot = null, furnaceInputId = 0, furnaceInputCount = 0, furnaceFuelId = 0, furnaceFuelCount = 0;
@@ -649,28 +616,20 @@
 
         function handleStorageSlotClick(area, idx, rerenderFn) {
             const clicked = area === 'trash' ? trashSlot : (area === 'hb' ? hotbarSlots[idx] : invSlots[idx]);
-            if (!pickedSlot) { if (clicked && clicked.count > 0) { pickedSlot = { area, idx }; rerenderFn(); } return; }
+            if (!pickedSlot) { if (clicked?.count > 0) { pickedSlot = { area, idx }; rerenderFn(); } return; }
             if (pickedSlot.area === area && pickedSlot.idx === idx) { pickedSlot = null; rerenderFn(); return; }
             const picked = getPickedStack();
-            if (area === 'trash') {
-                // В слот удаления предмет перемещается, а предыдущий лежавший в нём предмет навсегда удаляется
-                trashSlot = picked;
-                setSlotStack(pickedSlot, null);
-            } else if (picked && clicked && picked.id === clicked.id && !isToolItem(picked.id)) {
-                clicked.count += picked.count;
-                setSlotStack(pickedSlot, null);
-            } else {
-                setSlotStack({ area, idx }, picked);
-                setSlotStack(pickedSlot, clicked);
-            }
-            pickedSlot = null;
-            updateHotbarUI(); updateHeldItemModel(); rerenderFn();
+            if (area === 'trash') { trashSlot = picked; setSlotStack(pickedSlot, null); }
+            else if (picked && clicked && picked.id === clicked.id && !isToolItem(picked.id)) { clicked.count += picked.count; setSlotStack(pickedSlot, null); }
+            else { setSlotStack({ area, idx }, picked); setSlotStack(pickedSlot, clicked); }
+            pickedSlot = null; updateHotbarUI(); updateHeldItemModel(); rerenderFn();
         }
 
         async function openModal(mode, useWorkbench = false) {
+            if (!isPlaying) return;
             isMiningActive = false; resetMiningState();
             if (document.pointerLockElement === document.body && document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
-            activeModalMode = mode; pickedSlot = null;
+            activeModalMode = mode; pickedSlot = null; modalExtraBtn.classList.add('hidden');
 
             if (mode === 'craft') {
                 returnCraftSlots(); craftGridSize = useWorkbench ? 3 : 2; craftSlots = new Array(craftGridSize * craftGridSize).fill(0);
@@ -678,13 +637,11 @@
                 modalExtraBtn.textContent = 'Очистить сетку'; modalExtraBtn.classList.remove('hidden');
                 modalExtraBtn.onclick = () => { returnCraftSlots(); renderCraftModal(); };
                 renderCraftModal();
-            } else if (mode === 'furnace') {
-                modalTitle.textContent = 'Печка (Переплавка)'; modalExtraBtn.classList.add('hidden'); renderFurnaceModal();
-            } else if (mode === 'save') {
-                modalTitle.textContent = 'Сохранение и загрузка мира'; modalExtraBtn.classList.add('hidden');
-                const code = await exportWorldCode();
+            } else if (mode === 'furnace') { modalTitle.textContent = 'Печка (Переплавка)'; renderFurnaceModal(); }
+            else if (mode === 'save') {
+                modalTitle.textContent = 'Сохранение и загрузка мира';
                 modalBody.innerHTML = `<p class="text-xs text-slate-300 mb-2">Сжатый код мира MC3 (скопируйте или вставьте для загрузки):</p>
-                    <textarea id="save-code-input" spellcheck="false" class="w-full h-24 bg-slate-900 text-sky-400 border border-slate-600 rounded p-2 font-mono text-[11px] resize-none select-text mb-2">${code}</textarea>
+                    <textarea id="save-code-input" spellcheck="false" class="w-full h-24 bg-slate-900 text-sky-400 border border-slate-600 rounded p-2 font-mono text-[11px] resize-none select-text mb-2">${await exportWorldCode()}</textarea>
                     <div class="flex gap-2"><button id="btn-copy-code" class="flex-1 py-2 bg-sky-600 rounded font-bold text-xs">Скопировать</button><button id="btn-load-code" class="flex-1 py-2 bg-green-600 rounded font-bold text-xs">Загрузить</button></div>
                     <div id="save-status" class="mt-2 text-xs text-green-400 min-h-[16px]"></div>`;
                 $('btn-copy-code').onclick = () => { const i = $('save-code-input'); i.select(); i.setSelectionRange(0, 99999); try { document.execCommand('copy'); $('save-status').textContent = 'Код скопирован!'; } catch (e) {} };
@@ -726,9 +683,7 @@
             const selText = pst && ITEMS[pst.id] ? `Выбрано: <span class="text-sky-400">${ITEMS[pst.id].name} (${pst.count}${dur})</span> — нажмите на ячейку или корзину` : 'Нажмите на предмет, затем на ячейку (красная корзина удаляет предыдущий предмет)';
             const trashSVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4 text-red-200 pointer-events-none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
             const slotHTML = (area, idx, st) => {
-                const isTrash = area === 'trash';
-                const isSel = pickedSlot && pickedSlot.area === area && pickedSlot.idx === idx;
-                const has = st && st.count > 0 && ITEMS[st.id];
+                const isTrash = area === 'trash', isSel = pickedSlot?.area === area && pickedSlot?.idx === idx, has = st?.count > 0 && ITEMS[st.id];
                 const cntLbl = has && (!isToolItem(st.id) || st.count > 1) ? `<span class="cnt-lbl">${st.count}</span>` : '';
                 const title = isTrash ? (has ? `Удаление: ${ITEMS[st.id].name} (следующий предмет заменит и удалит этот)` : 'Слот удаления предметов') : (has ? ITEMS[st.id].name : '');
                 const emptyContent = isTrash ? trashSVG : (area === 'hb' ? `<span class="text-[9px] text-slate-500">${idx+1}</span>` : '');
@@ -761,19 +716,10 @@
             modalBody.querySelectorAll('[data-cidx]').forEach(el => el.onclick = () => {
                 const i = +el.dataset.cidx, pst = getPickedStack();
                 if (craftSlots[i]) { addItem(craftSlots[i], 1); craftSlots[i] = 0; }
-                else if (pst && pst.count > 0) {
+                else if (pst?.count > 0) {
                     const itemId = pst.id;
-                    if (pickedSlot.area === 'trash') {
-                        if (trashSlot.count <= 1) { trashSlot = null; pickedSlot = null; }
-                        else trashSlot.count--;
-                        craftSlots[i] = itemId;
-                    } else {
-                        const arr = pickedSlot.area === 'hb' ? hotbarSlots : invSlots;
-                        if (consumeSlotItem(arr, pickedSlot.idx, 1)) {
-                            craftSlots[i] = itemId;
-                            if (!arr[pickedSlot.idx]) pickedSlot = null;
-                        }
-                    }
+                    if (pickedSlot.area === 'trash') { if (--trashSlot.count <= 0) { trashSlot = null; pickedSlot = null; } craftSlots[i] = itemId; }
+                    else { const arr = pickedSlot.area === 'hb' ? hotbarSlots : invSlots; if (consumeSlotItem(arr, pickedSlot.idx, 1)) { craftSlots[i] = itemId; if (!arr[pickedSlot.idx]) pickedSlot = null; } }
                 }
                 renderCraftModal();
             });
@@ -781,47 +727,35 @@
             modalBody.querySelectorAll('[data-ridx]').forEach(el => el.onclick = () => {
                 const r = avail[+el.dataset.ridx]; returnCraftSlots(); pickedSlot = null;
                 const need = new Map(); r.pattern.forEach(id => id && need.set(id, (need.get(id) || 0) + 1));
-                if ([...need.entries()].every(([id, c]) => getItemCount(id) >= c)) {
+                if ([...need.entries()].every(([id, c]) => getItemCount(id) >= c))
                     for (let row = 0; row < r.gridSize; row++) for (let col = 0; col < r.gridSize; col++) {
                         const item = r.pattern[row * r.gridSize + col];
                         if (item && removeItem(item, 1)) craftSlots[row * craftGridSize + col] = item;
                     }
-                }
                 renderCraftModal();
             });
         }
 
         function renderFurnaceModal() {
-            const smeltOut = SMELT_RECIPES[furnaceInputId];
-            const canSmelt = Boolean(smeltOut && furnaceInputCount > 0 && furnaceFuelId && furnaceFuelCount > 0 && ITEMS[furnaceFuelId]?.fuelPower);
+            const outId = ITEMS[furnaceInputId]?.smeltOut;
+            const canSmelt = Boolean(outId && furnaceInputCount > 0 && furnaceFuelCount > 0 && ITEMS[furnaceFuelId]?.fuelPower);
             const fBox = (id, cnt, lbl) => id && cnt > 0 ? `<div class="item-icon" style="${iconStyle(id)}"></div><span class="cnt-lbl">${cnt}</span>` : `<span class="text-[9px] text-slate-400">${lbl}</span>`;
             modalBody.innerHTML = `<div class="flex items-center justify-center gap-4 bg-slate-900 p-3 rounded-lg border border-slate-700 mb-2.5">
                 <div class="flex flex-col items-center gap-1.5"><div id="f-in" class="c-box">${fBox(furnaceInputId, furnaceInputCount, 'Сырьё')}</div><span class="text-orange-400 text-sm">🔥</span><div id="f-fuel" class="c-box">${fBox(furnaceFuelId, furnaceFuelCount, 'Топл.')}</div></div>
                 <span class="text-xl font-bold text-slate-400">➔</span>
-                <button id="f-smelt-btn" class="px-3 py-2 rounded-lg font-bold text-xs ${canSmelt ? 'bg-orange-600 hover:bg-orange-500 text-white shadow' : 'bg-slate-700 text-slate-400 cursor-not-allowed'}">${canSmelt ? `Переплавить 1 шт. в ${ITEMS[smeltOut.outId].name}` : 'Положите сырьё и топливо'}</button></div>
+                <button id="f-smelt-btn" class="px-3 py-2 rounded-lg font-bold text-xs ${canSmelt ? 'bg-orange-600 hover:bg-orange-500 text-white shadow' : 'bg-slate-700 text-slate-400 cursor-not-allowed'}">${canSmelt ? `Переплавить 1 шт. в ${ITEMS[outId].name}` : 'Положите сырьё и топливо'}</button></div>
                 ${renderInventory27HTML()}<div class="text-[11px] text-slate-300 bg-slate-900 p-2 rounded border border-slate-700"><b>Рецепты плавки:</b> Железо/Золото ➔ Слитки | Песок ➔ Стекло | Булыжник ➔ Камень | Бревно ➔ Уголь</div>`;
 
             bindInventory27Events(renderFurnaceModal);
-            const takePickedAll = () => {
-                const pst = getPickedStack();
-                if (!pst) return 0;
-                const cnt = pst.count;
-                if (pickedSlot.area === 'trash') trashSlot = null;
-                else consumeSlotItem(pickedSlot.area === 'hb' ? hotbarSlots : invSlots, pickedSlot.idx, cnt);
-                pickedSlot = null;
-                return cnt;
-            };
-            const handleFSlot = (isIn) => {
+            const handleFSlot = isIn => {
                 const pst = getPickedStack(), handId = pst?.id || 0, curId = isIn ? furnaceInputId : furnaceFuelId, curCnt = isIn ? furnaceInputCount : furnaceFuelCount;
-                const valid = handId && (isIn ? SMELT_RECIPES[handId] : ITEMS[handId]?.fuelPower);
+                const valid = handId && (isIn ? ITEMS[handId]?.smeltOut : ITEMS[handId]?.fuelPower);
+                const takeAll = () => { const c = pst.count; if (pickedSlot.area === 'trash') trashSlot = null; else consumeSlotItem(pickedSlot.area === 'hb' ? hotbarSlots : invSlots, pickedSlot.idx, c); pickedSlot = null; return c; };
                 if (curId && curCnt > 0) {
-                    if (handId === curId && pst) {
-                        const add = takePickedAll();
-                        if (add > 0) { if (isIn) furnaceInputCount += add; else furnaceFuelCount += add; }
-                    } else { addItem(curId, curCnt); if (isIn) furnaceInputId = furnaceInputCount = 0; else furnaceFuelId = furnaceFuelCount = 0; }
+                    if (handId === curId && pst) { const a = takeAll(); if (isIn) furnaceInputCount += a; else furnaceFuelCount += a; }
+                    else { addItem(curId, curCnt); if (isIn) furnaceInputId = furnaceInputCount = 0; else furnaceFuelId = furnaceFuelCount = 0; }
                 } else if (valid && pst) {
-                    const cnt = takePickedAll();
-                    if (cnt > 0) { if (isIn) { furnaceInputId = handId; furnaceInputCount = cnt; } else { furnaceFuelId = handId; furnaceFuelCount = cnt; } }
+                    const c = takeAll(); if (isIn) { furnaceInputId = handId; furnaceInputCount = c; } else { furnaceFuelId = handId; furnaceFuelCount = c; }
                 }
                 renderFurnaceModal();
             };
@@ -830,30 +764,28 @@
                 if (!canSmelt) return;
                 if (--furnaceInputCount <= 0) furnaceInputId = 0;
                 if (--furnaceFuelCount <= 0) furnaceFuelId = 0;
-                pickedSlot = null; addItem(smeltOut.outId, smeltOut.outCount); renderFurnaceModal();
+                pickedSlot = null; addItem(outId, 1); renderFurnaceModal();
             };
         }
 
         // =====================================================================
-        // ХОТБАР, КОМПАКТНОЕ СОХРАНЕНИЕ MC3 (ЧАНКИ + RLE + DEFLATE), МИР И ДОБЫЧА
+        // ХОТБАР, КОМПАКТНОЕ СОХРАНЕНИЕ MC3, МИР И ДОБЫЧА
         // =====================================================================
         let slotEls = [], slotIconEls = [], slotCntEls = [], slotDurWrapEls = [], slotDurFillEls = [];
         function buildHotbarUI() {
             const hb = $('hotbar');
             hb.innerHTML = hotbarSlots.map((_, idx) => `<div data-idx="${idx}" class="slot shrink-0 border-2 ${idx === selectedSlotIndex ? 'border-white scale-105 shadow-[0_0_10px_rgba(255,255,255,0.6)]' : 'border-white/30'} rounded-md flex items-center justify-center relative cursor-pointer transition-transform"><span class="absolute top-0.5 left-1 text-[9px] text-white drop-shadow">${idx + 1}</span><div class="item-icon"></div><span class="hb-cnt cnt-lbl text-[10px] text-white"></span><div class="hb-dur hidden absolute bottom-0.5 left-1 right-1 h-1 bg-black/80 rounded-sm overflow-hidden"><div class="hb-dur-fill h-full"></div></div></div>`).join('');
             slotEls = [...hb.querySelectorAll('.slot')];
-            slotIconEls = slotEls.map(s => s.querySelector('.item-icon'));
-            slotCntEls = slotEls.map(s => s.querySelector('.hb-cnt'));
-            slotDurWrapEls = slotEls.map(s => s.querySelector('.hb-dur'));
-            slotDurFillEls = slotEls.map(s => s.querySelector('.hb-dur-fill'));
-            slotEls.forEach((el, idx) => el.onclick = e => { e.stopPropagation(); selectSlot(idx); });
+            slotIconEls = slotEls.map(s => s.querySelector('.item-icon')); slotCntEls = slotEls.map(s => s.querySelector('.hb-cnt'));
+            slotDurWrapEls = slotEls.map(s => s.querySelector('.hb-dur')); slotDurFillEls = slotEls.map(s => s.querySelector('.hb-dur-fill'));
+            slotEls.forEach((el, idx) => el.onclick = e => { e.stopPropagation(); if (isPlaying) selectSlot(idx); });
             updateHotbarUI();
         }
 
         function updateHotbarUI() {
             hotbarSlots.forEach((st, idx) => {
                 if (!slotEls[idx]) return;
-                const has = st && st.count > 0 && ITEMS[st.id], r = getStackDurRatio(st);
+                const has = st?.count > 0 && ITEMS[st.id], r = getStackDurRatio(st);
                 slotEls[idx].title = has ? (r !== null ? `${ITEMS[st.id].name} (${st.dur}/${ITEMS[st.id].maxDur})` : ITEMS[st.id].name) : 'Пусто';
                 slotIconEls[idx].style.backgroundImage = has && itemIconDataURLs[st.id] ? `url('${itemIconDataURLs[st.id]}')` : 'none';
                 slotIconEls[idx].style.opacity = has ? '1' : '.22';
@@ -864,7 +796,7 @@
         }
 
         function selectSlot(idx) {
-            if (idx < 0 || idx >= hotbarSlots.length) return;
+            if (!isPlaying || idx < 0 || idx >= hotbarSlots.length) return;
             selectedSlotIndex = idx;
             slotEls.forEach((s, i) => { s.classList.toggle('border-white', i === idx); s.classList.toggle('scale-105', i === idx); s.classList.toggle('border-white/30', i !== idx); });
             updateHeldItemModel();
@@ -878,14 +810,11 @@
         async function exportWorldCode() {
             const byChunk = new Map();
             for (const [k, v] of modifiedBlocks.entries()) {
-                const [x, y, z] = k.split(',').map(Number);
-                const cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE), ck = chunkKey(cx, cz);
-                const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE, lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+                const [x, y, z] = k.split(',').map(Number), cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE), ck = chunkKey(cx, cz);
                 if (!byChunk.has(ck)) byChunk.set(ck, [cx, cz, []]);
-                byChunk.get(ck)[2].push([vIdx(lx, y, lz), v]);
+                byChunk.get(ck)[2].push([vIdx(((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE, y, ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE), v]);
             }
-            const invItems = allStorageSlots().filter(st => st && st.count > 0);
-            const buf = [], pushU16 = n => buf.push(n & 255, (n >> 8) & 255), pushI16 = n => pushU16(n & 0xFFFF);
+            const invItems = allStorageSlots().filter(st => st?.count > 0), buf = [], pushU16 = n => buf.push(n & 255, (n >> 8) & 255);
             pushU16(byChunk.size);
             for (const [cx, cz, list] of byChunk.values()) {
                 list.sort((a, b) => a[0] - b[0]);
@@ -895,14 +824,11 @@
                     if (last && last[2] === val && last[0] + last[1] === idx && last[1] < 255) last[1]++;
                     else runs.push([idx, 1, val]);
                 }
-                pushI16(cx); pushI16(cz); pushU16(runs.length);
+                pushU16(cx & 0xFFFF); pushU16(cz & 0xFFFF); pushU16(runs.length);
                 for (const [idx, len, val] of runs) { pushU16(idx); buf.push(len, val); }
             }
             buf.push(invItems.length);
-            for (const st of invItems) {
-                const dur = isToolItem(st.id) ? st.dur : 0;
-                buf.push(st.id, Math.min(255, st.count)); pushU16(dur);
-            }
+            for (const st of invItems) { buf.push(st.id, Math.min(255, st.count)); pushU16(isToolItem(st.id) ? st.dur : 0); }
             let raw = new Uint8Array(buf), zFlag = 0;
             if (typeof CompressionStream !== 'undefined' && raw.length > 24) {
                 try { const comp = await pipeStreamBytes(raw, new CompressionStream('deflate-raw')); if (comp.length < raw.length) { raw = comp; zFlag = 1; } } catch (e) {}
@@ -917,31 +843,21 @@
             const seed = parseInt(p[1], 36), pos = p[2].split(',').map(Number), zFlag = +p[3];
             if (isNaN(seed) || pos.length < 3 || pos.some(isNaN)) return false;
             try {
-                const bin = atob(p[4]);
-                let bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+                let bytes = Uint8Array.from(atob(p[4]), c => c.charCodeAt(0));
                 if (zFlag === 1) bytes = await pipeStreamBytes(bytes, new DecompressionStream('deflate-raw'));
                 const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-                let o = 0;
-                const chunkCount = dv.getUint16(o, true); o += 2;
-                const nextMods = new Map();
+                let o = 0; const chunkCount = dv.getUint16(o, true); o += 2; const nextMods = new Map();
                 for (let i = 0; i < chunkCount; i++) {
                     const cx = dv.getInt16(o, true), cz = dv.getInt16(o + 2, true), runCount = dv.getUint16(o + 4, true); o += 6;
                     for (let r = 0; r < runCount; r++) {
                         const startIdx = dv.getUint16(o, true), len = bytes[o + 2], val = bytes[o + 3]; o += 4;
-                        for (let k = 0; k < len; k++) {
-                            const idx = startIdx + k, lx = idx & 15, lz = (idx >> 4) & 15, y = idx >> 8;
-                            nextMods.set(`${cx * CHUNK_SIZE + lx},${y},${cz * CHUNK_SIZE + lz}`, val);
-                        }
+                        for (let k = 0; k < len; k++) { const idx = startIdx + k; nextMods.set(`${cx * CHUNK_SIZE + (idx & 15)},${idx >> 8},${cz * CHUNK_SIZE + ((idx >> 4) & 15)}`, val); }
                     }
                 }
-                const invCount = bytes[o++];
-                worldSeed = seed; modifiedBlocks.clear();
+                const invCount = bytes[o++]; worldSeed = seed; modifiedBlocks.clear();
                 for (const [k, v] of nextMods) modifiedBlocks.set(k, v);
                 hotbarSlots.fill(null); invSlots.fill(null); trashSlot = null;
-                for (let i = 0; i < invCount; i++) {
-                    const id = bytes[o], c = bytes[o + 1], dur = dv.getUint16(o + 2, true); o += 4;
-                    if (ITEMS[id] && c > 0) addItem(id, c, dur || null);
-                }
+                for (let i = 0; i < invCount; i++) { const id = bytes[o], c = bytes[o + 1], dur = dv.getUint16(o + 2, true); o += 4; if (ITEMS[id] && c > 0) addItem(id, c, dur || null); }
                 updateHotbarUI(); updateHeldItemModel();
                 resetWorldState(pos[0], pos[1], pos[2], pos[3] || 0, pos[4] || 0); return true;
             } catch (e) { return false; }
@@ -952,24 +868,21 @@
             chunkMeshes.clear(); chunkVoxels.clear(); pendingMeshRequests.clear(); taskQueue.length = 0; dirtGrowQueue.clear();
             lastPlayerChunkX = lastPlayerChunkZ = null;
             const sp = getSpawnCoords(worldSeed);
-            camera.position.set(px ?? sp.x, py ?? sp.y, pz ?? sp.z);
-            yaw = nyaw; pitch = npitch; camera.rotation.y = yaw; camera.rotation.x = pitch;
+            camera.position.set(px ?? sp.x, py ?? sp.y, pz ?? sp.z); yaw = nyaw; pitch = npitch; camera.rotation.y = yaw; camera.rotation.x = pitch;
             player.velocity.set(0, 0, 0); player.canJump = false; updateChunksAroundPlayer();
         }
 
         function getWorldVoxel(wx, wy, wz) {
             const y = Math.floor(wy);
             if (y < 0 || y >= CHUNK_HEIGHT) return 0;
-            const x = Math.floor(wx), z = Math.floor(wz);
-            const v = chunkVoxels.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)));
+            const x = Math.floor(wx), z = Math.floor(wz), v = chunkVoxels.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)));
             return v ? v[vIdx(((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE, y, ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE)] : 0;
         }
 
         function setWorldVoxel(wx, wy, wz, id) {
             const y = Math.floor(wy);
             if (y < 0 || y >= CHUNK_HEIGHT) return;
-            const x = Math.floor(wx), z = Math.floor(wz), cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE);
-            const v = chunkVoxels.get(chunkKey(cx, cz));
+            const x = Math.floor(wx), z = Math.floor(wz), cx = Math.floor(x / CHUNK_SIZE), cz = Math.floor(z / CHUNK_SIZE), v = chunkVoxels.get(chunkKey(cx, cz));
             if (!v) return;
             const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE, lz = ((z % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
             v[vIdx(lx, y, lz)] = id; modifiedBlocks.set(`${x},${y},${z}`, id);
@@ -1030,11 +943,10 @@
             if (!isMiningActive || !hit) { if (miningProgress > 0) resetMiningState(); return; }
             const tKey = `${hit.x},${hit.y},${hit.z}`;
             if (tKey !== miningTargetKey) { miningTargetKey = tKey; miningProgress = 0; }
-            const [bTime, bPref, bTier] = BLOCK_HARDNESS[hit.block] || [1.0, null, 0];
-            const heldSt = hotbarSlots[selectedSlotIndex], held = heldSt && heldSt.count > 0 ? ITEMS[heldSt.id] : null, hasTool = Boolean(held?.toolType);
-            const toolTier = (hasTool && held.toolType === 'pickaxe') ? held.tier : 0;
-            const canHarvest = toolTier >= bTier;
-            const speed = !canHarvest ? 0.35 : ((hasTool && held.toolType === bPref) ? held.speed : 1.0);
+            const [bTime, bPref, bTier] = ITEMS[hit.block]?.hard || [1, 0, 0];
+            const heldSt = hotbarSlots[selectedSlotIndex], held = heldSt?.count > 0 ? ITEMS[heldSt.id] : null, hasTool = Boolean(held?.toolType);
+            const canHarvest = ((hasTool && held.toolType === 'pickaxe') ? held.tier : 0) >= bTier;
+            const speed = !canHarvest ? .35 : ((hasTool && held.toolType === bPref) ? held.speed : 1.0);
 
             miningProgress += delta / Math.max(.08, bTime / speed);
             miningBarWrap.classList.remove('hidden'); miningBarFill.style.width = `${Math.min(100, miningProgress * 100)}%`;
@@ -1043,10 +955,7 @@
 
             if (miningProgress >= 1.0) {
                 dirtGrowQueue.delete(tKey); setWorldVoxel(hit.x, hit.y, hit.z, 0); enqueueDirtGrow(hit.x, hit.y - 1, hit.z);
-                if (hit.block !== 18 && canHarvest) {
-                    const dropId = { 1:2, 3:8, 13:15, 21:22 }[hit.block] ?? hit.block;
-                    addItem(dropId, 1);
-                }
+                if (hit.block !== 18 && canHarvest) addItem({ 1:2, 3:8, 13:15, 21:22 }[hit.block] ?? hit.block, 1);
                 if (hasTool) damageHeldTool(selectedSlotIndex, 1);
                 resetMiningState();
             }
@@ -1055,16 +964,14 @@
         function placeOrInteractTargetBlock() {
             const hit = getTargetHit();
             if (!hit) return;
-            if (hit.block === 7) return openModal('craft', true);
-            if (hit.block === 12) return openModal('furnace');
+            if (hit.block === 7 || hit.block === 12) return openModal(hit.block === 7 ? 'craft' : 'furnace', true);
             const st = hotbarSlots[selectedSlotIndex], id = st?.id || 0;
             if (!ITEMS[id]?.placeable || !st || st.count <= 0) return;
-            const nx = hit.x + hit.normal[0], ny = hit.y + hit.normal[1], nz = hit.z + hit.normal[2];
-            const { x: px, y: py, z: pz } = camera.position;
+            const nx = hit.x + hit.normal[0], ny = hit.y + hit.normal[1], nz = hit.z + hit.normal[2], { x: px, y: py, z: pz } = camera.position;
             if (!(px + .3 > nx && px - .3 < nx + 1 && pz + .3 > nz && pz - .3 < nz + 1 && py + .2 > ny && py - 1.6 < ny + 1) && consumeSlotItem(hotbarSlots, selectedSlotIndex, 1)) {
                 let voxelVal = id;
-                if (id === 4) voxelVal = id | ((hit.normal[0] !== 0 ? 1 : (hit.normal[2] !== 0 ? 2 : 0)) << 5);
-                else if (id === 12) { const dx = (nx + .5) - px, dz = (nz + .5) - pz; voxelVal = id | ((Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 0) : (dz > 0 ? 3 : 2)) << 5); }
+                if (id === 4) voxelVal |= (hit.normal[0] !== 0 ? 1 : (hit.normal[2] !== 0 ? 2 : 0)) << 5;
+                else if (id === 12) { const dx = (nx + .5) - px, dz = (nz + .5) - pz; voxelVal |= (Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 0) : (dz > 0 ? 3 : 2)) << 5; }
                 setWorldVoxel(nx, ny, nz, voxelVal); dirtGrowQueue.delete(`${nx},${ny - 1},${nz}`);
                 if (id === 2) enqueueDirtGrow(nx, ny, nz);
             }
@@ -1087,19 +994,11 @@
             const scrW = Math.round(vv ? vv.width : (document.documentElement.clientWidth || innerWidth));
             const scrH = Math.round(vv ? vv.height : (document.documentElement.clientHeight || innerHeight));
             const offX = vv ? vv.offsetLeft : 0, offY = vv ? vv.offsetTop : 0;
-            const viewW = isRotated ? scrH : scrW, viewH = isRotated ? scrW : scrH;
-            const isLandscapeMobile = isMobile && viewW > viewH;
-            const uiScale = isLandscapeMobile ? 1 : Math.max(1, Math.min(1.5, Math.min(viewW, viewH) / 680));
-            document.documentElement.style.setProperty('--ui', uiScale.toFixed(2));
+            const viewW = isRotated ? scrH : scrW, viewH = isRotated ? scrW : scrH, isLandscapeMobile = isMobile && viewW > viewH;
+            document.documentElement.style.setProperty('--ui', (isLandscapeMobile ? 1 : Math.max(1, Math.min(1.5, Math.min(viewW, viewH) / 680))).toFixed(2));
             w.classList.toggle('rotated', isRotated); w.classList.toggle('is-landscape', isLandscapeMobile);
             w.style.width = `${viewW}px`; w.style.height = `${viewH}px`;
-            if (isRotated) {
-                w.style.left = `${offX + scrW * 0.5}px`;
-                w.style.top = `${offY + scrH * 0.5}px`;
-            } else {
-                w.style.left = `${offX}px`;
-                w.style.top = `${offY}px`;
-            }
+            w.style.left = `${isRotated ? offX + scrW * .5 : offX}px`; w.style.top = `${isRotated ? offY + scrH * .5 : offY}px`;
             if (camera && renderer) { camera.aspect = viewW / viewH; camera.updateProjectionMatrix(); renderer.setSize(viewW, viewH); }
         }
 
@@ -1124,20 +1023,21 @@
             updateChunksAroundPlayer(); processTaskQueue(); setupControls(); updateViewportSize();
             addEventListener('resize', updateViewportSize);
             addEventListener('orientationchange', () => setTimeout(updateViewportSize, 120));
-            if (window.visualViewport) {
-                window.visualViewport.addEventListener('resize', updateViewportSize);
-                window.visualViewport.addEventListener('scroll', updateViewportSize);
-            }
+            if (window.visualViewport) { window.visualViewport.addEventListener('resize', updateViewportSize); window.visualViewport.addEventListener('scroll', updateViewportSize); }
         }
 
         function setupControls() {
-            $('rotate-btn').onclick = e => { e.stopPropagation(); isRotated = !isRotated; updateViewportSize(); requestAnimationFrame(updateViewportSize); };
-            $('new-world-btn').onclick = e => { e.stopPropagation(); worldSeed = Math.floor(Math.random() * 1000000); modifiedBlocks.clear(); resetDefaultInventory(); resetWorldState(); };
-            $('craft-open-btn').onclick = e => { e.stopPropagation(); activeModalMode === 'craft' || activeModalMode === 'furnace' ? closeModal(true) : openModal('craft', false); };
-            $('save-open-btn').onclick = e => { e.stopPropagation(); activeModalMode === 'save' ? closeModal(true) : openModal('save'); };
+            $('rotate-btn').onclick = e => { e.stopPropagation(); if (isPlaying) { isRotated = !isRotated; updateViewportSize(); requestAnimationFrame(updateViewportSize); } };
+            $('new-world-btn').onclick = e => { e.stopPropagation(); if (isPlaying) { worldSeed = Math.floor(Math.random() * 1000000); modifiedBlocks.clear(); resetDefaultInventory(); resetWorldState(); } };
+            $('craft-open-btn').onclick = e => { e.stopPropagation(); if (isPlaying) activeModalMode === 'craft' || activeModalMode === 'furnace' ? closeModal(true) : openModal('craft', false); };
+            $('save-open-btn').onclick = e => { e.stopPropagation(); if (isPlaying) activeModalMode === 'save' ? closeModal(true) : openModal('save'); };
             $('modal-close-btn').onclick = () => closeModal(true);
 
-            $('play-btn').onclick = () => { $('overlay').style.display = 'none'; isPlaying = true; requestGamePointerLock(); };
+            $('play-btn').onclick = () => {
+                $('overlay').style.display = 'none'; isPlaying = true; $('app-wrapper').classList.remove('not-started');
+                document.querySelectorAll('#top-hud button, #mobile-controls button').forEach(btn => btn.disabled = false);
+                requestGamePointerLock();
+            };
             const container = $('game-container');
             container.onclick = () => { if (!activeModalMode && isPlaying && document.pointerLockElement !== document.body) requestGamePointerLock(); };
 
@@ -1147,8 +1047,9 @@
                 if (e.button === 0) { isMiningActive = true; if (document.pointerLockElement !== document.body) isDragging = true; }
                 else if (e.button === 2) placeOrInteractTargetBlock();
             });
-            document.addEventListener('mouseup', e => { if (e.button === 0) { isMiningActive = isDragging = false; resetMiningState(); } });
-            addEventListener('blur', () => { isMiningActive = isDragging = false; resetMiningState(); });
+            const stopMining = () => { isMiningActive = isDragging = false; resetMiningState(); };
+            document.addEventListener('mouseup', e => { if (e.button === 0) stopMining(); });
+            addEventListener('blur', stopMining);
             document.addEventListener('mousemove', e => {
                 if (isPlaying && !isMobile && !activeModalMode && (document.pointerLockElement === document.body || isDragging)) {
                     yaw -= e.movementX * .0025; pitch = Math.max(-1.56, Math.min(1.56, pitch - e.movementY * .0025));
@@ -1156,34 +1057,30 @@
                 }
             });
             addEventListener('wheel', e => {
-                if (!isPlaying || activeModalMode || !e.deltaY) return;
-                const len = hotbarSlots.length;
-                selectSlot((selectedSlotIndex + (e.deltaY > 0 ? 1 : -1) + len) % len);
+                if (isPlaying && !activeModalMode && e.deltaY) selectSlot((selectedSlotIndex + (e.deltaY > 0 ? 1 : -1) + hotbarSlots.length) % hotbarSlots.length);
             }, { passive: true });
             document.addEventListener('contextmenu', e => e.preventDefault());
 
             const keyMap = { KeyW:'w', ArrowUp:'w', KeyA:'a', ArrowLeft:'a', KeyS:'s', ArrowDown:'s', KeyD:'d', ArrowRight:'d', Space:'space' };
             addEventListener('keydown', e => {
-                if (e.code === 'KeyE' && activeModalMode !== 'save') return activeModalMode ? closeModal(true) : (isPlaying && openModal('craft', false));
+                if (!isPlaying) return;
+                if (e.code === 'KeyE' && activeModalMode !== 'save') return activeModalMode ? closeModal(true) : openModal('craft', false);
                 if (e.code === 'Escape' && activeModalMode) return closeModal(true);
-                if (activeModalMode) return;
-                if (keyMap[e.code]) keys[keyMap[e.code]] = true;
-                else if (e.code >= 'Digit1' && e.code <= 'Digit7') selectSlot(+e.code.slice(5) - 1);
+                if (!activeModalMode) { if (keyMap[e.code]) keys[keyMap[e.code]] = true; else if (e.code >= 'Digit1' && e.code <= 'Digit7') selectSlot(+e.code.slice(5) - 1); }
             });
             addEventListener('keyup', e => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
 
-            [['btn-up','w'],['btn-down','s'],['btn-left','a'],['btn-right','d'],['btn-jump','space']].forEach(([id, k]) => {
+            const bindHold = (id, onDown, onUp) => {
                 const el = $(id);
-                el.addEventListener('touchstart', e => { e.preventDefault(); keys[k] = true; });
-                ['touchend','touchcancel'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); keys[k] = false; }));
-            });
-            const brk = $('btn-break');
-            brk.addEventListener('touchstart', e => { e.preventDefault(); isMiningActive = true; });
-            ['touchend','touchcancel'].forEach(ev => brk.addEventListener(ev, e => { e.preventDefault(); isMiningActive = false; resetMiningState(); }));
-            $('btn-place').addEventListener('touchstart', e => { e.preventDefault(); placeOrInteractTargetBlock(); });
+                el.addEventListener('touchstart', e => { e.preventDefault(); if (isPlaying) onDown(); });
+                ['touchend','touchcancel'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); onUp(); }));
+            };
+            [['btn-up','w'],['btn-down','s'],['btn-left','a'],['btn-right','d'],['btn-jump','space']].forEach(([id, k]) => bindHold(id, () => keys[k] = true, () => keys[k] = false));
+            bindHold('btn-break', () => isMiningActive = true, () => { isMiningActive = false; resetMiningState(); });
+            $('btn-place').addEventListener('touchstart', e => { e.preventDefault(); if (isPlaying) placeOrInteractTargetBlock(); });
 
             let touchId = null, lx = 0, ly = 0;
-            container.addEventListener('touchstart', e => { if (!activeModalMode && touchId === null && e.changedTouches[0]) { touchId = e.changedTouches[0].identifier; lx = e.changedTouches[0].clientX; ly = e.changedTouches[0].clientY; } }, { passive: false });
+            container.addEventListener('touchstart', e => { if (isPlaying && !activeModalMode && touchId === null && e.changedTouches[0]) { touchId = e.changedTouches[0].identifier; lx = e.changedTouches[0].clientX; ly = e.changedTouches[0].clientY; } }, { passive: false });
             container.addEventListener('touchmove', e => {
                 if (!isPlaying || touchId === null || activeModalMode) return;
                 e.preventDefault();
@@ -1209,11 +1106,10 @@
 
             if (isPlaying && !activeModalMode) {
                 updateChunksAroundPlayer(); processDirtGrowQueue(now);
-                const { x: px, y: py, z: pz } = camera.position;
+                const { x: px, z: pz } = camera.position;
                 if (chunkVoxels.get(chunkKey(Math.floor(px / CHUNK_SIZE), Math.floor(pz / CHUNK_SIZE)))) {
-                    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-                    let dx = (keys.d ? cosY : 0) - (keys.a ? cosY : 0) - (keys.w ? sinY : 0) + (keys.s ? sinY : 0);
-                    let dz = (keys.s ? cosY : 0) - (keys.w ? cosY : 0) + (keys.a ? sinY : 0) - (keys.d ? sinY : 0);
+                    const sinY = Math.sin(yaw), cosY = Math.cos(yaw), f = (keys.s ? 1 : 0) - (keys.w ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+                    let dx = r * cosY + f * sinY, dz = f * cosY - r * sinY;
                     const len = Math.hypot(dx, dz);
                     if (len > 0) {
                         dx = (dx / len) * player.speed * delta; dz = (dz / len) * player.speed * delta;
@@ -1234,17 +1130,254 @@
 
                 if (hit?.block === 7 || hit?.block === 12) { hintEl.textContent = `${hit.block === 7 ? 'Верстак' : 'Печка'}: ПКМ или «Ставить»`; hintEl.classList.remove('hidden'); }
                 else hintEl.classList.add('hidden');
-
                 updateMining(delta, hit);
-            } else {
-                hintEl.classList.add('hidden');
-                if (miningProgress > 0) resetMiningState();
-            }
+            } else { hintEl.classList.add('hidden'); if (miningProgress > 0) resetMiningState(); }
 
             statPosEl.textContent = `${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
             renderer.render(scene, camera);
             if (++fpsFrames && now - fpsLast >= 500) { statFpsEl.textContent = Math.round(fpsFrames * 1000 / (now - fpsLast)); fpsFrames = 0; fpsLast = now; }
         }
+
+		        // === МУЛЬТИПЛЕЕР: БЛОК 1 (Переменные и кнопка) ===
+        const MP = {
+            pc: null, dc: null, role: null, connected: false,
+            peerMesh: null, peerHead: null,
+            targetPos: new THREE.Vector3(), targetYaw: 0, targetPitch: 0,
+            hasPos: false, isRemoteEdit: false
+        };
+
+        const mpBtn = document.createElement('button');
+        mpBtn.id = 'mp-open-btn';
+        mpBtn.className = 'hud-btn !border-emerald-400/80 text-emerald-200';
+        mpBtn.textContent = 'Сеть (2P)';
+        $('rotate-btn').parentElement.insertBefore(mpBtn, $('save-open-btn'));
+
+	        // === МУЛЬТИПЛЕЕР: БЛОК 2 (3D-модель второго игрока) ===
+        function createPeerAvatar() {
+            if (MP.peerMesh) return;
+            const g = new THREE.Group();
+            const mat = c => new THREE.MeshLambertMaterial({ color: c });
+
+            const legGeo = new THREE.BoxGeometry(0.24, 0.72, 0.24);
+            const legL = new THREE.Mesh(legGeo, mat(0x2563eb)); legL.position.set(-0.13, -1.24, 0);
+            const legR = new THREE.Mesh(legGeo, mat(0x2563eb)); legR.position.set(0.13, -1.24, 0);
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.26), mat(0x06b6d4));
+            body.position.set(0, -0.52, 0);
+
+            const armGeo = new THREE.BoxGeometry(0.22, 0.72, 0.22);
+            const armL = new THREE.Mesh(armGeo, mat(0xf0b284)); armL.position.set(-0.37, -0.52, 0);
+            const armR = new THREE.Mesh(armGeo, mat(0xf0b284)); armR.position.set(0.37, -0.52, 0);
+
+            const headGroup = new THREE.Group();
+            headGroup.position.set(0, -0.02, 0);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), mat(0xf0b284));
+            const hair = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.48), mat(0x4a2c11));
+            hair.position.set(0, 0.18, 0);
+            const eyeGeo = new THREE.BoxGeometry(0.08, 0.06, 0.03);
+            const eyeL = new THREE.Mesh(eyeGeo, mat(0x1e293b)); eyeL.position.set(-0.1, 0.02, -0.235);
+            const eyeR = new THREE.Mesh(eyeGeo, mat(0x1e293b)); eyeR.position.set(0.1, 0.02, -0.235);
+            headGroup.add(head, hair, eyeL, eyeR);
+
+            g.add(legL, legR, body, armL, armR, headGroup);
+            g.visible = false;
+            scene.add(g);
+            scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 1.15));
+            MP.peerMesh = g;
+            MP.peerHead = headGroup;
+        }
+
+	        // === МУЛЬТИПЛЕЕР: БЛОК 3 (WebRTC и синхронизация) ===
+        function cleanupPeer(keepModal = false) {
+            if (MP.dc) { try { MP.dc.close(); } catch (e) {} MP.dc = null; }
+            if (MP.pc) { try { MP.pc.close(); } catch (e) {} MP.pc = null; }
+            MP.connected = false; MP.role = null; MP.hasPos = false;
+            if (MP.peerMesh) MP.peerMesh.visible = false;
+            mpBtn.textContent = 'Сеть (2P)';
+            mpBtn.classList.remove('!bg-emerald-700/80');
+            if (!keepModal && activeModalMode === 'mp') renderMultiplayerModal();
+        }
+
+        function setupPeerConnection() {
+            cleanupPeer(true);
+            MP.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+            MP.pc.onconnectionstatechange = () => {
+                const st = MP.pc?.connectionState;
+                if (st === 'disconnected' || st === 'failed' || st === 'closed') cleanupPeer();
+            };
+        }
+
+        function bindDataChannel(dc) {
+            MP.dc = dc;
+            dc.onopen = () => {
+                MP.connected = true;
+                createPeerAvatar();
+                mpBtn.textContent = 'Онлайн (2P)';
+                mpBtn.classList.add('!bg-emerald-700/80');
+                if (MP.role === 'host') {
+                    const blocks = [...modifiedBlocks.entries()].map(([k, v]) => `${k.replace(/,/g, '.')}.${v}`).join(';');
+                    dc.send(JSON.stringify({ t: 'init', seed: worldSeed, blocks }));
+                }
+                if (activeModalMode === 'mp') closeModal(true);
+            };
+            dc.onclose = () => cleanupPeer();
+            dc.onmessage = ev => {
+                try {
+                    const msg = JSON.parse(ev.data);
+                    if (msg.t === 'init') {
+                        const invBackup = exportWorldCode().split(':')[4] || '';
+                        const sp = getSpawnCoords(msg.seed);
+                        importWorldCode(`MC2:${msg.seed}:${sp.x},${sp.y},${sp.z},0,0:${msg.blocks || ''}:${invBackup}`);
+                    } else if (msg.t === 'b') {
+                        MP.isRemoteEdit = true;
+                        setWorldVoxel(msg.x, msg.y, msg.z, msg.id);
+                        MP.isRemoteEdit = false;
+                    } else if (msg.t === 'p') {
+                        MP.targetPos.set(msg.x, msg.y, msg.z);
+                        MP.targetYaw = msg.yw;
+                        MP.targetPitch = msg.pt;
+                        MP.hasPos = true;
+                    }
+                } catch (e) {}
+            };
+        }
+
+        function waitIceGathering(pc) {
+            return new Promise(resolve => {
+                if (pc.iceGatheringState === 'complete') return resolve();
+                const timer = setTimeout(resolve, 2500);
+                pc.onicegatheringstatechange = () => {
+                    if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
+                };
+            });
+        }
+
+        const encodeSDP = d => btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+        const decodeSDP = s => JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
+
+	        // === МУЛЬТИПЛЕЕР: БЛОК 4 (Окно обмена кодами) ===
+        function openMultiplayerModal() {
+            isMiningActive = false; resetMiningState();
+            if (document.pointerLockElement === document.body && document.exitPointerLock) {
+                try { document.exitPointerLock(); } catch (e) {}
+            }
+            activeModalMode = 'mp';
+            modalTitle.textContent = 'Мультиплеер по коду (2 игрока)';
+            modalExtraBtn.classList.add('hidden');
+            renderMultiplayerModal();
+            uiModal.classList.remove('hidden');
+            uiModal.classList.add('flex');
+        }
+
+        function renderMultiplayerModal() {
+            if (MP.connected) {
+                modalBody.innerHTML = `<div class="bg-emerald-950/70 border border-emerald-500/60 rounded-lg p-3 text-center space-y-2.5">
+                    <div class="text-sm font-bold text-emerald-300">● Соединение активно (${MP.role === 'host' ? 'Вы Хост' : 'Вы Гость'})</div>
+                    <p class="text-xs text-slate-300">Мир синхронизирован. Ищите второго игрока рядом со спавном!</p>
+                    <button id="mp-disconnect-btn" class="w-full py-2 bg-red-600 hover:bg-red-500 rounded-lg font-bold text-xs">Отключиться</button>
+                </div>`;
+                $('mp-disconnect-btn').onclick = () => cleanupPeer();
+                return;
+            }
+
+            modalBody.innerHTML = `<div class="space-y-3 text-xs">
+                <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700 space-y-2">
+                    <div class="font-bold text-amber-300">Вариант А: Создать комнату (Вы — Хост)</div>
+                    <button id="mp-host-btn" class="w-full py-1.5 bg-amber-600 hover:bg-amber-500 rounded font-bold">1. Создать код комнаты</button>
+                    <textarea id="mp-host-offer" readonly placeholder="Здесь появится код приглашения..." class="w-full h-14 bg-slate-950 text-amber-300 border border-slate-700 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>
+                    <div class="flex gap-1.5">
+                        <button id="mp-copy-offer" class="px-2.5 py-1.5 bg-slate-700 rounded font-bold shrink-0">Копировать</button>
+                        <input id="mp-host-answer" type="text" placeholder="2. Вставьте ответный код друга..." class="flex-1 bg-slate-950 border border-slate-600 rounded px-2 text-[11px] select-text">
+                        <button id="mp-accept-btn" class="px-2.5 py-1.5 bg-green-600 rounded font-bold shrink-0">Войти</button>
+                    </div>
+                </div>
+                <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700 space-y-2">
+                    <div class="font-bold text-sky-300">Вариант Б: Подключиться (Вы — Гость)</div>
+                    <div class="flex gap-1.5">
+                        <input id="mp-join-offer" type="text" placeholder="1. Вставьте код от Хоста..." class="flex-1 bg-slate-950 border border-slate-600 rounded px-2 text-[11px] select-text">
+                        <button id="mp-join-btn" class="px-2.5 py-1.5 bg-sky-600 rounded font-bold shrink-0">Создать ответ</button>
+                    </div>
+                    <textarea id="mp-join-answer" readonly placeholder="2. Скопируйте ответный код и отправьте Хосту..." class="w-full h-14 bg-slate-950 text-sky-300 border border-slate-700 rounded p-1.5 font-mono text-[10px] resize-none select-text"></textarea>
+                    <button id="mp-copy-answer" class="w-full py-1.5 bg-slate-700 rounded font-bold">Скопировать ответный код</button>
+                </div>
+                <div id="mp-status" class="text-center text-slate-300 min-h-[16px]"></div>
+            </div>`;
+
+            const setStatus = (txt, err = false) => {
+                const el = $('mp-status');
+                if (el) { el.textContent = txt; el.className = `text-center min-h-[16px] ${err ? 'text-red-400' : 'text-emerald-400'}`; }
+            };
+            const copyField = el => { el.select(); el.setSelectionRange(0, 99999); try { document.execCommand('copy'); setStatus('Код скопирован!'); } catch (e) {} };
+
+            $('mp-host-btn').onclick = async () => {
+                setStatus('Генерация кода...');
+                setupPeerConnection(); MP.role = 'host';
+                bindDataChannel(MP.pc.createDataChannel('mc'));
+                await MP.pc.setLocalDescription(await MP.pc.createOffer());
+                await waitIceGathering(MP.pc);
+                $('mp-host-offer').value = encodeSDP(MP.pc.localDescription);
+                setStatus('Отправьте код другу и вставьте его ответ ниже!');
+            };
+            $('mp-copy-offer').onclick = () => copyField($('mp-host-offer'));
+            $('mp-accept-btn').onclick = async () => {
+                try {
+                    if (!MP.pc) return setStatus('Сначала создайте код комнаты!', true);
+                    await MP.pc.setRemoteDescription(decodeSDP($('mp-host-answer').value));
+                    setStatus('Соединение...');
+                } catch (e) { setStatus('Ошибка: неверный ответный код', true); }
+            };
+            $('mp-join-btn').onclick = async () => {
+                try {
+                    setStatus('Обработка приглашения...');
+                    setupPeerConnection(); MP.role = 'guest';
+                    MP.pc.ondatachannel = ev => bindDataChannel(ev.channel);
+                    await MP.pc.setRemoteDescription(decodeSDP($('mp-join-offer').value));
+                    await MP.pc.setLocalDescription(await MP.pc.createAnswer());
+                    await waitIceGathering(MP.pc);
+                    $('mp-join-answer').value = encodeSDP(MP.pc.localDescription);
+                    setStatus('Отправьте этот ответный код Хосту!');
+                } catch (e) { setStatus('Ошибка: неверный код приглашения', true); }
+            };
+            $('mp-copy-answer').onclick = () => copyField($('mp-join-answer'));
+        }
+
+	        // === МУЛЬТИПЛЕЕР: БЛОК 5 (События, перехват блоков и анимация) ===
+        mpBtn.onclick = e => {
+            e.stopPropagation();
+            activeModalMode === 'mp' ? closeModal(true) : openMultiplayerModal();
+        };
+
+        const _origSetWorldVoxel = setWorldVoxel;
+        setWorldVoxel = function(wx, wy, wz, id) {
+            _origSetWorldVoxel(wx, wy, wz, id);
+            if (!MP.isRemoteEdit && MP.connected && MP.dc && MP.dc.readyState === 'open') {
+                MP.dc.send(JSON.stringify({ t: 'b', x: Math.floor(wx), y: Math.floor(wy), z: Math.floor(wz), id }));
+            }
+        };
+
+        setInterval(() => {
+            if (MP.connected && MP.dc && MP.dc.readyState === 'open' && camera) {
+                MP.dc.send(JSON.stringify({
+                    t: 'p',
+                    x: +camera.position.x.toFixed(2),
+                    y: +camera.position.y.toFixed(2),
+                    z: +camera.position.z.toFixed(2),
+                    yw: +yaw.toFixed(2),
+                    pt: +pitch.toFixed(2)
+                }));
+            }
+        }, 50);
+
+        function tickPeerAvatar() {
+            requestAnimationFrame(tickPeerAvatar);
+            if (MP.peerMesh && MP.connected && MP.hasPos) {
+                MP.peerMesh.visible = true;
+                MP.peerMesh.position.lerp(MP.targetPos, 0.28);
+                MP.peerMesh.rotation.y = MP.targetYaw;
+                if (MP.peerHead) MP.peerHead.rotation.x = MP.targetPitch;
+            }
+        }
+        tickPeerAvatar();
 
         onload = () => { init(); animate(); };
     </script>
