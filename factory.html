@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Factory Game (2D Grid Engine)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; background: #1a1c1e; color: #ecf0f1; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    .tool-btn { position: relative; background: #363a40; border: 2px solid #4a4f57; border-radius: .5rem; padding: .25rem .75rem .25rem .375rem; display: flex; align-items: center; gap: .375rem; min-height: 44px; cursor: pointer; }
+    .side-btn { position: relative; width: 2.25rem; height: 2.25rem; background: #363a40; border: 2px solid #4a4f57; border-radius: .375rem; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .tool-btn:hover, .side-btn:hover, .ui-btn:hover { background: #484e57; }
+    .tool-btn.active, .side-btn.active { border-color: #e67e22 !important; background: #4a3828 !important; box-shadow: 0 0 8px rgba(230,126,34,.45); }
+    .delete-btn.active { border-color: #e74c3c !important; background: #4a2323 !important; box-shadow: 0 0 8px rgba(231,76,60,.45); }
+    .paste-ready { border-color: #2ecc71 !important; background: #1e3d2f !important; }
+    .paste-ready.active { background: #244f3b !important; box-shadow: 0 0 8px rgba(46,204,113,.5) !important; }
+    .recipe-opt.active { border-color: #f1c40f !important; background: #4a3828 !important; color: #f1c40f !important; }
+    .era-tab { background: rgba(31,34,38,.45); border: 2px solid #4a4f57; border-bottom: 0; border-radius: .5rem .5rem 0 0; padding: .25rem .75rem; font-size: 11px; font-weight: 700; color: #95a5a6; cursor: pointer; position: relative; top: 2px; }
+    .era-tab:hover { color: #ecf0f1; background: rgba(38,42,47,.45); }
+    .era-tab.active-manual { background: rgba(43,46,51,.45) !important; border-color: #f1c40f !important; color: #f7dc6f !important; z-index: 2; }
+    .era-tab.active-steam { background: rgba(43,46,51,.45) !important; border-color: #e67e22 !important; color: #f5b041 !important; z-index: 2; }
+    .era-tab.active-elec { background: rgba(43,46,51,.45) !important; border-color: #3498db !important; color: #5dade2 !important; z-index: 2; }
+    .ui-btn { background: #363a40; border: 1px solid #4a4f57; border-radius: .375rem; font-weight: 700; cursor: pointer; }
+    .ui-btn.green { background: #27ae60; border-color: #2ecc71; } .ui-btn.green:hover { background: #2ecc71; }
+    .ui-btn.orange { background: #d35400; border-color: #e67e22; } .ui-btn.orange:hover { background: #e67e22; }
+    .ui-btn.blue { background: #2471a3; border-color: #3498db; } .ui-btn.blue:hover { background: #2e86c1; }
+    .ui-btn.red { background: #922b21; border-color: #e74c3c; } .ui-btn.red:hover { background: #c0392b; }
+    .i-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #bdc3c7; }
+    .chip-btn { display: flex; align-items: center; justify-content: center; padding: .375rem 0; }
+    .res-pill { display: flex; align-items: center; gap: .375rem; background: rgba(0,0,0,.35); padding: .25rem .5rem; border-radius: .25rem; border: 1px solid #4a4f57; font-weight: 700; font-size: 13px; line-height: 1; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(12,14,17,.8); z-index: 50; padding: .875rem; align-items: center; justify-content: center; }
+    .modal-box { background: #25282c; border: 2px solid #4a4f57; border-radius: .75rem; width: 100%; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0,0,0,.5); overflow: hidden; }
+    .modal-hd { background: #1f2226; padding: .75rem 1rem; border-bottom: 1px solid #4a4f57; display: flex; justify-content: space-between; align-items: center; }
+    textarea { user-select: text !important; -webkit-user-select: text !important; }
+  </style>
+</head>
+<body class="relative h-[100dvh] w-screen m-0 p-0">
+<div id="game-container" class="w-full h-full relative overflow-hidden bg-[#1c2b17] cursor-grab touch-none">
+  <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+  <div class="absolute top-0 left-0 right-0 flex flex-col z-20 pointer-events-none">
+    <div class="bg-[#2b2e33]/45 border-b-2 border-[#4a4f57] px-3 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+      <div id="top-resources" class="flex gap-1.5 flex-wrap pointer-events-auto"></div>
+    </div>
+    <div class="flex justify-between items-start px-3 pt-2.5 gap-2">
+      <div id="tile-inspector" class="hidden flex-col gap-2 bg-[#1d2025]/45 border border-[#4a4f57] border-l-[3px] border-l-[#f1c40f] rounded-lg px-3 py-2.5 shadow-lg min-w-[235px] max-w-[min(315px,calc(100vw-68px))] pointer-events-auto">
+        <div class="flex justify-between items-center gap-1.5 border-b border-white/10 pb-1">
+          <span id="insp-title" class="font-bold text-[13px] text-[#f1c40f] truncate">Object</span>
+          <div id="insp-actions" class="flex items-center gap-1 shrink-0"></div>
+        </div>
+        <div id="insp-stats" class="flex flex-col gap-1.5 text-xs"></div>
+        <div id="insp-ctrl" class="flex flex-col gap-1.5 text-xs empty:hidden"></div>
+      </div>
+      <div id="side-bar" class="ml-auto bg-[#1d2025]/45 border border-[#4a4f57] rounded-lg p-[5px] flex flex-col gap-[5px] shadow-lg pointer-events-auto"></div>
+    </div>
+  </div>
+  <div class="absolute bottom-0 left-0 right-0 flex flex-col items-center z-20 pointer-events-none">
+    <div id="toast" class="self-end mr-3 mb-1.5 bg-[#e74c3c]/45 border border-white/20 text-white px-2.5 py-1 rounded-md text-xs font-bold pointer-events-none opacity-0 transition-opacity duration-300 shadow-lg inline-flex items-center justify-center gap-1 flex-wrap max-w-[90vw]"></div>
+    <div class="flex gap-1 pointer-events-auto">
+      <button class="era-tab active-manual" data-era="manual" onclick="setEra('manual')">🔧 Manual</button>
+      <button class="era-tab" data-era="steam" onclick="setEra('steam')">💨 Steam</button>
+      <button class="era-tab" data-era="elec" onclick="setEra('elec')">⚡ Electric</button>
+    </div>
+    <div id="bottom-bar" class="w-full bg-[#2b2e33]/45 border-t-2 border-[#4a4f57] px-3 py-1.5 flex items-stretch justify-center gap-1.5 flex-wrap pointer-events-auto"></div>
+  </div>
+</div>
+<div id="modals"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const showEl = (el, on) => { el.classList.toggle('hidden', !on); el.classList.toggle('flex', on); };
+  let lastStatsHTML = '', lastCtrlHTML = '', lastActHTML = '';
+  $('tile-inspector').addEventListener('pointerdown', e => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn || !state.sel) return;
+      e.preventDefault();
+      if (btn.dataset.act === 'close') return closeInspector();
+      const { x, y } = state.sel;
+      INSP_ACTS[btn.dataset.act]?.(state.bld[y]?.[x], btn.dataset.arg, state.sel, state.grid[y]?.[x]);
+      renderInspector();
+  });
+
+  const canvas = $('gameCanvas'), ctx = canvas.getContext('2d'), container = $('game-container');
+  const TS = 44, COLS = 400, ROWS = 400, BELT_STEP = 22, BUF_CAP = 5, STEAM_CAP = 2, ELEC_CAP = 20, GEN_COAL = 20, HATCH_COST = 12, ITEM_GAP = 0.28;
+  const ROCKET_REQ = { circuit: 250, gear: 250, wire: 300, coal: 400 }, ROCKET_TOT = 1200, ROCKET_ENERGY = 500;
+  const cam = { x: COLS * 22, y: ROWS * 22, zoom: 1, min: 0.2, max: 2.2 };
+
+  const DIRS = [{ dx: 1, dy: 0, name: 'Right ➔' }, { dx: 0, dy: 1, name: 'Down ⬇' }, { dx: -1, dy: 0, name: 'Left ⬅' }, { dx: 0, dy: -1, name: 'Up ⬆' }];
+  const tileOf = p => [Math.floor(p.x / TS), Math.floor(p.y / TS)];
+  const step = (x, y, d) => [x + DIRS[d].dx, y + DIRS[d].dy];
+
+  const RES = {
+      coal:        { name: 'Coal',         color: '#2c3e50', shape: 'ore',     stroke: '#7f8c8d' },
+      ironOre:     { name: 'Iron Ore',     color: '#5dade2', shape: 'ore' },
+      ironPlate:   { name: 'Iron Plate',   color: '#ecf0f1', shape: 'plate' },
+      copperOre:   { name: 'Copper Ore',   color: '#e67e22', shape: 'ore' },
+      copperPlate: { name: 'Copper Plate', color: '#d35400', shape: 'plate' },
+      gear:        { name: 'Iron Gear',    color: '#95a5a6', shape: 'gear' },
+      wire:        { name: 'Copper Wire',  color: '#f39c12', shape: 'wire' },
+      circuit:     { name: 'Circuit',      color: '#2ecc71', shape: 'circuit' }
+  };
+  const RES_KEYS = Object.keys(RES), ORE_NAMES = { iron: 'Iron Ore Deposit', copper: 'Copper Ore Deposit', coal: 'Coal Deposit' }, ORE_RES = { coal: 'coal', iron: 'ironOre', copper: 'copperOre' };
+
+  function fmtRes(n) {
+      if (n < 1000) return String(Math.floor(n));
+      if (n > 999e9) return 'n';
+      const u = [[1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
+      for (let i = 0; i < u.length; i++) {
+          const [div, suf] = u[i];
+          if (n >= div) {
+              const v = n / div, dec = v < 10 ? 2 : v < 100 ? 1 : 0, r = Number(v.toFixed(dec));
+              return r >= 1000 ? (i ? `1,00${u[i - 1][1]}` : 'n') : r.toFixed(dec).replace('.', ',') + suf;
+          }
+      }
+      return String(Math.floor(n));
+  }
+
+  const RECIPES = {
+      furnace: {
+          auto:        { id: 'auto',        name: 'Auto',   in: { ironOre: 1, copperOre: 1 }, anyOf: true },
+          ironPlate:   { id: 'ironPlate',   name: 'Iron',   in: { ironOre: 1 },   out: 'ironPlate',   qty: 1 },
+          copperPlate: { id: 'copperPlate', name: 'Copper', in: { copperOre: 1 }, out: 'copperPlate', qty: 1 }
+      },
+      assembler: {
+          circuit: { id: 'circuit', name: 'Circuit', in: { ironPlate: 1, wire: 3 }, out: 'circuit', qty: 1 },
+          gear:    { id: 'gear',    name: 'Gear',    in: { ironPlate: 2 },          out: 'gear',    qty: 1 },
+          wire:    { id: 'wire',    name: 'Wire',    in: { copperPlate: 1 },        out: 'wire',    qty: 2 }
+      }
+  };
+
+  const baseType = t => t ? t.replace(/^e/, '') : '';
+  const getEra = t => !t || t === 'hatch' ? null : (t === 'powerplant' || t === 'silo' || t.startsWith('e')) ? 'elec' : 'steam';
+
+  const CATALOG = [
+      ['wrench',     'all',  'E', 'Wrench / Inspector', { },                                                  0,   0,    null,                   null],
+      ['hatch',      'all',  '1', 'Underground Hatch',  { ironPlate: 10, wire: 10, gear: 5 },                 0,   0,    null,                   null],
+      ['powerplant', 'elec', '7', 'Power Plant',        { ironPlate: 10, wire: 10, circuit: 5 },              2.0, 0,    ['coal'],               []],
+      ['esplitter',  'elec', '8', 'Electric Splitter',  { ironPlate: 5, gear: 2, circuit: 3 },                0,   0.08, null,                   null],
+      ['silo',       'elec', '9', 'Rocket Silo',        { ironPlate: 100, gear: 80, wire: 100, circuit: 50 }, 0,   0,    Object.keys(ROCKET_REQ), []]
+  ].map(([id, era, hk, name, cost, time, fuel, inp, out]) => ({ id, era, hk, name, cost: id === 'wrench' ? null : cost, time, fuel, in: inp, out }));
+
+  [
+      ['belt',      '2', 'Belt',      { ironPlate: 1, gear: 1 },          0,   0.005, null,                           null,                           { ironPlate: 2, gear: 1, wire: 2 },         0.06, 0,   0],
+      ['cross',     '3', 'Crossing',  { ironPlate: 2, gear: 2 },          0,   0.005, null,                           null,                           { ironPlate: 3, gear: 2, wire: 3 },         0.06, 0,   0],
+      ['miner',     '4', 'Miner',     { ironPlate: 5, gear: 2 },          3.0, 0.25,  [],                             'ore',                          { ironPlate: 8, gear: 4, circuit: 2 },      1.0,  1.0, 1.5],
+      ['furnace',   '5', 'Furnace',   { ironOre: 5 },                     2.5, 0.30,  ['ironOre', 'copperOre'],       ['ironPlate', 'copperPlate'],   { ironPlate: 8, copperPlate: 6, circuit: 2 }, 1.4,  2.5, 1.2],
+      ['assembler', '6', 'Assembler', { ironPlate: 6, copperPlate: 3 },   2.5, 0.40,  ['ironPlate', 'copperPlate', 'wire'], ['circuit', 'gear', 'wire'], { ironPlate: 10, gear: 5, circuit: 4 },     1.5,  1.2, 1.5]
+  ].forEach(([id, hk, stem, sCost, time, sFuel, inp, out, eCost, eFuel, eTime, origTime]) => {
+      const effFuel = origTime ? +(sFuel * time / origTime).toFixed(4) : sFuel;
+      CATALOG.push(
+          { id,           era: 'steam', hk, name: `Steam ${stem}`,    cost: sCost, time,  fuel: effFuel, in: inp, out },
+          { id: 'e' + id, era: 'elec',  hk, name: `Electric ${stem}`, cost: eCost, time: eTime, fuel: eFuel,   in: inp, out }
+      );
+  });
+  const CAT_MAP = Object.fromEntries(CATALOG.map(c => [c.id, c]));
+
+  const box = (t, x, y, w, h, f, s, lw = 1.5) => {
+      if (f) { t.fillStyle = f; t.fillRect(x, y, w, h); }
+      if (s) { t.strokeStyle = s; t.lineWidth = lw; t.strokeRect(x, y, w, h); }
+  };
+  const dot = (t, x, y, r, f, s, lw = 1.2) => {
+      t.beginPath(); t.arc(x, y, r, 0, Math.PI * 2);
+      if (f) { t.fillStyle = f; t.fill(); }
+      if (s) { t.strokeStyle = s; t.lineWidth = lw; t.stroke(); }
+  };
+  const drawArrows = (t, pts, col, lw = 2) => {
+      t.strokeStyle = col; t.lineWidth = lw; t.lineCap = 'round'; t.lineJoin = 'round'; t.beginPath();
+      for (const [x, y, dx, dy] of pts) { t.moveTo(x - dx - dy, y - dy + dx); t.lineTo(x, y); t.lineTo(x - dx + dy, y - dy - dx); }
+      t.stroke();
+  };
+  function drawGear(t, cx, cy, outR, inR, ang, col) {
+      const s = outR * 1.48;
+      t.save(); t.translate(cx, cy); t.rotate(ang);
+      box(t, -s / 2, -s / 2, s, s, col); t.rotate(Math.PI / 4); box(t, -s / 2, -s / 2, s, s, col);
+      dot(t, 0, 0, inR * 0.55, '#1b2631'); t.restore();
+  }
+
+  const OPS = {
+      rotate:  (t, px, py, cx, cy, a) => { t.translate(px + cx, py + cy); t.rotate(a); t.translate(-px - cx, -py - cy); },
+      shadow:  (t, px, py, a) => box(t, px + 4, py + 5, 40, 40, `rgba(0,0,0,${a})`),
+      rect:    (t, px, py, f, x, y, w, h, s, lw) => box(t, px + x, py + y, w, h, f, s, lw),
+      stroke:  (t, px, py, c, lw, x, y, w, h) => box(t, px + x, py + y, w, h, 0, c, lw),
+      circle:  (t, px, py, f, x, y, r, s, lw) => dot(t, px + x, py + y, r, f, s, lw),
+      gear:    (t, px, py, x, y, outR, inR, ang, col) => drawGear(t, px + x, py + y, outR, inR, ang, col),
+      poly:    (t, px, py, f, s, lw, pts) => {
+          t.beginPath();
+          for (let i = 0; i < pts.length; i += 2) i ? t.lineTo(px + pts[i], py + pts[i + 1]) : t.moveTo(px + pts[i], py + pts[i + 1]);
+          t.closePath();
+          if (f) { t.fillStyle = f; t.fill(); }
+          if (s) { t.strokeStyle = s; t.lineWidth = lw; t.lineJoin = 'round'; t.stroke(); }
+      },
+      corners: (t, px, py, c, ins, sz) => { t.fillStyle = c; [ins, TS - ins - sz].forEach(ox => [ins, TS - ins - sz].forEach(oy => t.fillRect(px + ox, py + oy, sz, sz))); },
+      line:    (t, px, py, c, lw, ...segs) => {
+          t.strokeStyle = c; t.lineWidth = lw; t.lineCap = 'round'; t.beginPath();
+          for (const [x1, y1, x2, y2] of segs) { t.moveTo(px + x1, py + y1); t.lineTo(px + x2, py + y2); }
+          t.stroke();
+      },
+      arch:    (t, px, py, c, x, y, r, bot) => { t.fillStyle = c; t.beginPath(); t.arc(px + x, py + y, r, Math.PI, 0); t.lineTo(px + x + r, py + bot); t.lineTo(px + x - r, py + bot); t.closePath(); t.fill(); }
+  };
+
+  const ATLAS = {
+      wrench:     [['rotate', 22, 22, -0.785], ['rect', '#bdc3c7', 9, 19, 23, 6, '#1c2833'], ['circle', '#95a5a6', 9, 22, 5.2, '#1c2833', 1.5], ['circle', '#2b2e33', 9, 22, 2.2], ['circle', '#ecf0f1', 32, 22, 7.2, '#1c2833', 1.5], ['rect', '#2b2e33', 31, 19, 9, 6]],
+      belt:       [['rect', '#2b2623/#1b2631', 2, 2, 40, 40], ['rect', '#8e6b23/#2980b9', 2, 2, 40, 3], ['rect', '#8e6b23/#2980b9', 2, 39, 40, 3]],
+      merger:     [['shadow', 0.45], ['rect', '#3a322d/#1b2631', 3, 3, 38, 38, '#1c1917/#0e1c26', 2], ['rect', '#4e443d/#243342', 8, 8, 28, 28, '#d4ac0d/#3498db'], ['corners', '#d4ac0d/#5dade2', 4, 2.5]],
+      cross:      [['rect', '#2b2623/#1b2631', 2, 2, 40, 40], ['corners', '#d4ac0d/#5dade2', 3, 2]],
+      hatch:      [['shadow', 0.45], ['rect', '#6e473b', 3, 3, 38, 38, '#1c2833', 2], ['stroke', '#d4ac0d', 2, 7, 7, 30, 30], ['rect', '#0d1115', 9, 9, 26, 26], ['stroke', '#1f2933', 1.5, 13, 13, 18, 18]],
+      miner:      [['shadow', 0.45], ['rect', '#785a28/#1f4e78', 3, 3, 38, 38, '#2c2214/#0e2438', 2], ['rect', '#3a3532/#212f3d', 7, 7, 30, 30, '#b9770e/#3498db'], ['rect', '#b9770e/#3498db', 4, 19, 36, 6], ['rect', '#b9770e/#3498db', 19, 4, 6, 36], ['circle', '#17202a', 22, 22, 10, '#d4ac0d/#5dade2', 2], ['corners', '#d4ac0d/#5dade2', 4, 2.5]],
+      furnace:    [['shadow', 0.45], ['rect', '#4a3f3a/#2c3e50', 3, 3, 38, 38, '#1c1917/#141c24', 2], ['line', '#1f2428', 1.5, [3, 15, 41, 15], [3, 29, 41, 29], [22, 3, 22, 15], [13, 15, 13, 29], [31, 15, 31, 29]], ['rect', '#7f8c8d', 5, 7, 10, 15, '#2c3e50'], ['rect', '#b9770e/#3498db', 15, 11, 16, 3], ['circle', '#17202a', 33, 11, 5.5, '#d4ac0d/#5dade2', 2], ['arch', '#17202a', 23, 33, 8, 39]],
+      assembler:  [['shadow', 0.45], ['rect', '#5d4037/#1a5276', 3, 3, 38, 38, '#261a16/#0e2a3d', 2], ['rect', '#2b2623/#1b2631', 7, 7, 30, 30, '#b7950b/#5dade2'], ['rect', '#b9770e/#3498db', 11, 4, 4, 36], ['rect', '#b9770e/#3498db', 4, 14, 36, 3.5], ['circle', '#17202a', 33, 9, 4.5, '#7f8c8d'], ['circle', '#ecf0f1', 13, 33, 3.5, '#b7950b/#5dade2'], ['corners', '#d4ac0d/#5dade2', 4, 3]],
+      powerplant: [['shadow', 0.45], ['rect', '#1f3a52', 3, 3, 38, 38, '#0e1c26', 2], ['rect', '#2c3e50', 7, 7, 30, 30, '#3498db'], ['rect', '#d35400', 9, 11, 10, 22], ['rect', '#1b2631', 23, 11, 12, 22], ['corners', '#5dade2', 4, 3]],
+      splitter:   [['shadow', 0.45], ['rect', '#1b2631', 3, 3, 38, 38, '#0e1c26', 2], ['rect', '#243342', 8, 8, 28, 28, '#3498db'], ['circle', '#17202a', 22, 22, 7.5, '#5dade2', 1.8], ['corners', '#5dade2', 4, 2.5]],
+      silo:       [['shadow', 0.45], ['rect', '#2c3e50', 3, 3, 38, 38, '#141c24', 2], ['stroke', '#f1c40f', 2, 7, 7, 30, 30], ['circle', '#0d1115', 22, 22, 11, '#5dade2', 1.8], ['poly', '#ecf0f1', '#111', 1.2, [22, 10, 27, 20, 25, 31, 19, 31, 17, 20]], ['poly', '#e74c3c', 0, 0, [22, 10, 25.5, 17, 18.5, 17]], ['corners', '#f1c40f', 4, 3]],
+      ore:        [['poly', '$fill', '$stroke', 3.6, [14, 7, 30, 8, 38, 19, 33, 35, 17, 38, 6, 28, 8, 15]]],
+      plate:      [['poly', '$fill', '#111', 3.6, [10, 8, 38, 8, 34, 36, 6, 36]]],
+      gear:       [['gear', 22, 22, 17, 8.8, 0.35, '$fill']],
+      wire:       [['circle', '#1b2631', 20, 22, 14, '#111', 3.2], ['circle', 0, 20, 22, 10.5, '#e67e22', 6.5], ['line', '#f39c12', 4.5, [28, 30, 39, 36]]],
+      circuit:    [['line', '#f1c40f', 3, [14, 4, 14, 40], [22, 4, 22, 40], [30, 4, 30, 40]], ['rect', '#27ae60', 6, 8, 32, 28, '#111', 3.5], ['line', '#a9dfbf', 2.8, [12, 16, 24, 16], [24, 16, 28, 21], [12, 28, 20, 28], [20, 28, 25, 23]], ['circle', '#f1c40f', 31, 21, 2.6], ['circle', '#f1c40f', 28, 28, 2.6]]
+  };
+
+  function renderSprite(t, key, px = 0, py = 0, era = getEra(key)) {
+      const res = RES[key], cmds = ATLAS[res ? res.shape : key] || ATLAS[baseType(key)], ei = era === 'elec' ? 1 : 0;
+      if (!cmds) return;
+      t.save();
+      for (const [op, ...raw] of cmds) {
+          OPS[op](t, px, py, ...raw.map(v => typeof v !== 'string' ? v : v === '$fill' ? res.color : v === '$stroke' ? (res.stroke || '#111') : v.includes('/') ? v.split('/')[ei] : v));
+      }
+      t.restore();
+  }
+
+  const state = { seed: 0, era: 'manual', tool: 'pan', dir: 0, won: false, launches: 0, res: Object.fromEntries(RES_KEYS.map(k => [k, 0])), grid: [], bld: [], items: [], puffs: [], rockets: [], nets: [], hover: { x: -1, y: -1 }, sel: null, clip: null };
+  const defaultSplitSides = dir => { const s = [2, 2, 2, 2]; s[(dir + 2) % 4] = 1; s[dir] = 3; return s; };
+  const newBld = (type, dir) => {
+      const bt = baseType(type);
+      return { type, dir, timer: 0, pulse: 0, puffT: 0, active: false, fuel: 0, netId: -1, recipe: RECIPES[bt] ? Object.keys(RECIPES[bt])[0] : null, hatchMode: 'receive', dispenseItem: 'ironPlate', autoLaunch: false, launchCd: 0, sides: bt === 'splitter' ? defaultSplitSides(dir) : null, fMask: 0, rr: 0, inMask: 0, inv: {}, outInv: {} };
+  };
+  const eachBld = fn => { for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (state.bld[y][x]) fn(state.bld[y][x], x, y); };
+  const bufSum = b => b ? Object.values(b).reduce((a, v) => a + (v || 0), 0) : 0;
+
+  function genOres(seed) {
+      let s = seed >>> 0;
+      const rng = () => { s += 0x6D2B79F5; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null)), types = ['iron', 'copper', 'coal'];
+      for (let i = 0, n = 220 + Math.floor(rng() * 80); i < n; i++) {
+          const t = types[Math.floor(rng() * 3)], r = 3 + Math.floor(rng() * 4), px = 6 + Math.floor(rng() * (COLS - 12)), py = 6 + Math.floor(rng() * (ROWS - 12));
+          for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++)
+              if (y >= 0 && y < ROWS && x >= 0 && x < COLS && Math.hypot(x - px, y - py) <= r + (rng() * .7 - .35)) grid[y][x] = t;
+      }
+      return grid;
+  }
+
+  async function pipeBytes(bytes, stream) { const w = stream.writable.getWriter(); w.write(bytes); w.close(); return new Uint8Array(await new Response(stream.readable).arrayBuffer()); }
+
+  async function encodeSave() {
+      const blds = [];
+      eachBld((b, x, y) => {
+          const bt = baseType(b.type), row = [x, y, b.type, b.dir];
+          if (RECIPES[bt]) row.push(b.recipe);
+          else if (bt === 'hatch') row.push(b.hatchMode === 'dispense' ? 1 : 0, b.dispenseItem);
+          else if (bt === 'splitter') row.push(b.sides.reduce((acc, v, idx) => acc | (v << (idx * 2)), 0), b.fMask || 0);
+          else if (bt === 'silo' && b.autoLaunch) row.push(1);
+          blds.push(row);
+      });
+      const comp = await pipeBytes(new TextEncoder().encode(JSON.stringify({ s: state.seed, l: state.launches || 0, b: blds, i: RES_KEYS.map(k => state.res[k] || 0) })), new CompressionStream('deflate-raw'));
+      return btoa(Array.from(comp, c => String.fromCharCode(c)).join(''));
+  }
+
+  async function decodeSave(str) {
+      const bytes = Uint8Array.from(atob(str.trim()), c => c.charCodeAt(0));
+      const data = JSON.parse(new TextDecoder().decode(await pipeBytes(bytes, new DecompressionStream('deflate-raw'))));
+      if (typeof data.s !== 'number' || !Array.isArray(data.b) || !Array.isArray(data.i)) throw 0;
+      const nb = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      for (const [x, y, type, dir, p1, p2] of data.b) {
+          const bt = baseType(type);
+          if (!CAT_MAP[type]?.cost || x < 0 || x >= COLS || y < 0 || y >= ROWS) continue;
+          const b = newBld(type, dir || 0);
+          if (RECIPES[bt]?.[p1]) b.recipe = p1;
+          else if (bt === 'hatch') { b.hatchMode = p1 ? 'dispense' : 'receive'; if (RES[p2]) b.dispenseItem = p2; }
+          else if (bt === 'splitter') { b.sides = [0, 1, 2, 3].map(idx => (p1 >> (idx * 2)) & 3); b.fMask = p2 || 0; }
+          else if (bt === 'silo') b.autoLaunch = !!p1;
+          nb[y][x] = b;
+      }
+      RES_KEYS.forEach((k, idx) => state.res[k] = Math.max(0, Math.floor(data.i[idx] || 0)));
+      state.seed = data.s; state.launches = Math.max(0, Math.floor(data.l || 0)); state.grid = genOres(data.s); state.bld = nb; state.items = []; state.puffs = []; state.rockets = [];
+      closeInspector(); rebuildNets(); updateUI();
+  }
+
+  async function toggleModal(id, force) {
+      const m = $(id), open = typeof force === 'boolean' ? force : m.classList.contains('hidden');
+      showEl(m, open);
+      if (open && id === 'save-modal') { const box = $('save-code-box'); box.value = await encodeSave(); box.focus(); box.select(); }
+  }
+  async function exportSaveString() {
+      const box = $('save-code-box'); box.value = await encodeSave(); box.focus(); box.select();
+      try { document.execCommand('copy'); toast('📋 Save code copied!', 1); } catch { toast('Code ready — copy manually', 1); }
+  }
+  async function importSaveString() {
+      const val = $('save-code-box').value;
+      if (!val.trim()) return toast('Paste a save code!');
+      try { await decodeSave(val); toggleModal('save-modal', false); toast('✅ Save loaded!', 1); } catch { toast('❌ Invalid or corrupted code!'); }
+  }
+
+  const getRecipe = b => { const m = RECIPES[baseType(b?.type)]; return m ? (m[b.recipe] || Object.values(m)[0]) : null; };
+  function setRecipe(b, id) {
+      const map = RECIPES[baseType(b?.type)];
+      if (!map?.[id] || b.recipe === id) return;
+      b.recipe = id; b.timer = 0;
+      for (const k in b.inv) if (!map[id].in[k] && b.inv[k]) { state.res[k] += b.inv[k]; b.inv[k] = 0; }
+      updateUI();
+  }
+  function loadInput(b) {
+      const rule = CAT_MAP[b?.type]?.in;
+      if (!rule?.length || b.type === 'silo') return 0;
+      const rec = getRecipe(b), isAuto = rec?.anyOf;
+      const keys = isAuto && b.inv.copperOre && !b.inv.ironOre ? ['copperOre', 'ironOre'] : rec ? Object.keys(rec.in) : rule;
+      let loaded = 0;
+      for (const k of keys) {
+          const cap = isAuto ? BUF_CAP - ((b.inv.ironOre || 0) + (b.inv.copperOre || 0)) : BUF_CAP - (b.inv[k] || 0);
+          const t = Math.min(cap, state.res[k]);
+          if (t > 0) { state.res[k] -= t; b.inv[k] = (b.inv[k] || 0) + t; loaded += t; }
+      }
+      if (loaded) updateUI();
+      return loaded;
+  }
+  function collectOut(b) {
+      if (!b?.outInv) return 0;
+      let n = 0;
+      for (const k in b.outInv) if (b.outInv[k] > 0) { state.res[k] += b.outInv[k]; n += b.outInv[k]; b.outInv[k] = 0; }
+      if (n) updateUI();
+      return n;
+  }
+
+  const CFG_KEYS = ['dir', 'recipe', 'hatchMode', 'dispenseItem', 'autoLaunch', 'sides', 'fMask'];
+  const canCopyBld = b => b && ['furnace', 'assembler', 'splitter', 'hatch', 'silo'].includes(baseType(b.type));
+  const canPasteBld = (b, clip) => b && clip && baseType(b.type) === clip.bt;
+
+  function syncClipBtn() {
+      const btn = document.querySelector('.side-btn[data-tool="clip"]');
+      if (!btn) return;
+      const clip = state.clip, paste = !!clip;
+      btn.classList.toggle('paste-ready', paste);
+      btn.querySelector('.clip-ico').classList.toggle('hidden', paste);
+      const cvs = btn.querySelector('.clip-cvs');
+      cvs.classList.toggle('hidden', !paste);
+      if (paste) {
+          const p = cvs.getContext('2d'), s = cvs.width;
+          p.clearRect(0, 0, s, s); p.save(); p.scale(s / TS, s / TS);
+          drawBld(p, { ...clip, timer: 0, pulse: 0, fuel: 1, inMask: 0, inv: {}, outInv: {} }, 0, 0, 1, 0);
+          p.restore();
+      }
+  }
+  const setClip = clip => { state.clip = clip; syncClipBtn(); };
+
+  function copyBldCfg(b) {
+      if (!canCopyBld(b)) return false;
+      const snap = { type: b.type, bt: baseType(b.type) };
+      for (const k of CFG_KEYS) snap[k] = Array.isArray(b[k]) ? [...b[k]] : b[k];
+      setClip(snap);
+      toast(`📋 Copied: ${CAT_MAP[b.type]?.name || snap.bt}`, 1);
+      return true;
+  }
+  function pasteBldCfg(b) {
+      const clip = state.clip;
+      if (!canPasteBld(b, clip)) return false;
+      for (const k of CFG_KEYS) if (k !== 'recipe') b[k] = Array.isArray(clip[k]) ? [...clip[k]] : clip[k];
+      if (RECIPES[clip.bt]) setRecipe(b, clip.recipe);
+      else { b.timer = 0; syncBeltLinks(); }
+      b.pulse = 1;
+      toast(`📥 Pasted: ${CAT_MAP[b.type]?.name || clip.bt}`, 1);
+      if (state.sel) renderInspector();
+      return true;
+  }
+
+  const closeInspector = () => { state.sel = null; lastStatsHTML = ''; lastCtrlHTML = ''; lastActHTML = ''; showEl($('tile-inspector'), false); };
+
+  function fireRocket(b, x, y, silent = false) {
+      if (b?.type !== 'silo' || b.launchCd > 0) return false;
+      const net = getNetAt(x, y);
+      if (!siloReady(b)) return !silent && toast('Not enough rocket components!'), false;
+      if (!net || net.fuel < ROCKET_ENERGY) return !silent && toast(`Need at least ${ROCKET_ENERGY} kJ in power grid!`), false;
+      for (const [k, q] of Object.entries(ROCKET_REQ)) b.inv[k] -= q;
+      addNetFuel(net, -ROCKET_ENERGY); b.launchCd = 2.5; state.launches++;
+      state.rockets.push({ x: (x + 0.5) * TS, y: (y + 0.5) * TS, vy: 0, t: 0, puffT: 0 });
+      updateUI(); toast(`🚀 ROCKET #${state.launches} LAUNCHED!`, 1);
+      return true;
+  }
+
+  const INSP_ACTS = {
+      mine: (_, __, ___, ore) => ore && (state.res[ORE_RES[ore]]++, updateUI()),
+      load: b => { const c = b && loadInput(b); toast(c ? `📥 Loaded: +${c}` : 'Buffer full or no resources!', c); },
+      collect: b => { const c = b && collectOut(b); toast(c ? `📤 Collected: +${c}` : 'Output buffer empty!', c); },
+      recipe: (b, arg) => setRecipe(b, arg),
+      hatchMode: (b, arg) => b?.type === 'hatch' && (b.hatchMode = arg, b.timer = 0, syncBeltLinks()),
+      dispenseItem: (b, arg) => b?.type === 'hatch' && (b.dispenseItem = arg),
+      splitSide: (b, arg) => baseType(b?.type) === 'splitter' && (b.sides[+arg] = (b.sides[+arg] + 1) % 4, syncBeltLinks()),
+      splitFilter: (b, arg) => { const idx = RES_KEYS.indexOf(arg); if (baseType(b?.type) === 'splitter' && idx >= 0) b.fMask ^= 1 << idx; },
+      autoLaunch: b => { if (b?.type === 'silo') b.autoLaunch = !b.autoLaunch; },
+      launch: (b, _, { x, y }) => fireRocket(b, x, y, false),
+      refuel: (_, __, { x, y }) => {
+          const net = getNetAt(x, y);
+          if (net?.era !== 'steam' || net.fuel > net.cap - 1) return toast('Network is already full!');
+          if (state.res.coal < 1) return toast('No coal in storage!');
+          state.res.coal--; addNetFuel(net, 1); net.members.forEach(m => m.b.pulse = 1); updateUI();
+          toast(`💨 +1 Coal (${net.fuel.toFixed(1)} / ${net.cap})`, 1);
+      }
+  };
+
+  function calcNetBalance(era, members) {
+      let gen = 0, use = 0;
+      const beltRate = (era === 'elec' ? 3.5 : 1.4) / 0.42;
+      for (const { x, y, b } of members) {
+          const c = CAT_MAP[b.type], bt = baseType(b.type);
+          if (era === 'steam' && b.type === 'miner' && state.grid[y][x] === 'coal') gen += 1 / c.time;
+          else if (era === 'elec' && b.type === 'powerplant') gen += GEN_COAL / c.time;
+          else if (bt === 'belt') use += (b.inMask ? 10 : beltRate) * c.fuel;
+          else if (bt === 'cross') use += 2 * beltRate * c.fuel;
+          else if (bt === 'splitter') use += 10 * c.fuel;
+          else if (c.time > 0) use += c.fuel / c.time;
+      }
+      return { gen, use, diff: gen - use };
+  }
+
+  function renderInspector() {
+      if (!state.sel) return closeInspector();
+      const { x, y } = state.sel, b = state.bld[y]?.[x], ore = state.grid[y]?.[x];
+      if (!b && !ore) return closeInspector();
+
+      const insp = $('tile-inspector'), era = getEra(b?.type), isSt = era === 'steam', bt = baseType(b?.type), cat = CAT_MAP[b?.type];
+      showEl(insp, true);
+      const row = (l, v) => `<div class="i-row"><span>${l}</span><span class="inline-flex items-center gap-1">${v}</span></div>`;
+      const btn = (act, arg, txt, cls = 'w-full py-1.5 px-2') => `<button class="ui-btn ${cls}" data-act="${act}"${arg !== '' ? ` data-arg="${arg}"` : ''}>${txt}</button>`;
+      const barHTML = (pct, bg) => `<div class="w-full h-1.5 bg-black/50 rounded overflow-hidden"><div class="h-full transition-all duration-100" style="width:${pct}%;background:${bg}"></div></div>`;
+      const resGrid = (act, on) => `<div class="grid grid-cols-4 gap-1">${RES_KEYS.map((k, i) => btn(act, k, badgeHTML(k, 16), `recipe-opt chip-btn ${on(k, i) ? 'active' : ''}`)).join('')}</div>`;
+
+      const n = era ? getNetAt(x, y) : null, val = n?.fuel || 0, cap = n?.cap || (isSt ? STEAM_CAP : ELEC_CAP);
+      const empty = !!era && val <= 0.0001, pct = Math.min(100, (val / cap) * 100);
+      insp.classList.toggle('border-l-[#e74c3c]', empty);
+      insp.classList.toggle('border-l-[#f1c40f]', !empty);
+
+      const isMerger = bt === 'belt' && b?.inMask;
+      $('insp-title').textContent = b ? (bt === 'hatch' ? `Hatch (${b.hatchMode === 'dispense' ? '📤 Output' : '📥 Input'})` : isMerger ? `${isSt ? 'Steam' : 'Electric'} Merger` : cat?.name) : ORE_NAMES[ore];
+
+      const actHTML = `<button data-act="close" class="ui-btn hover:!bg-[#c0392b] w-5 h-5 !rounded text-[11px] leading-none">✖</button>`;
+      if (actHTML !== lastActHTML) { lastActHTML = actHTML; $('insp-actions').innerHTML = actHTML; }
+
+      let statsHTML = '', ctrlHTML = '';
+      const recMap = RECIPES[bt], curRec = getRecipe(b);
+      if (b) {
+          if (isMerger) {
+              const cnt = [0, 1, 2, 3].filter(s => b.inMask & (1 << s)).length;
+              statsHTML += row('Node mode:', `<span class="text-[#5dade2] font-bold">📥 ${cnt} in ➔ 📤 ${DIRS[b.dir].name}</span>`) + row('Throughput:', `<span class="text-[#bdc3c7]">Instant (${cat.fuel} ${isSt ? 'coal' : 'kJ'}/item)</span>`);
+          } else if (recMap) {
+              const isA = bt === 'assembler';
+              ctrlHTML += `<div class="text-[11px] text-[#bdc3c7]">${isA ? 'Assembly' : 'Smelting'} recipe:</div><div class="flex gap-1">${Object.values(recMap).map(r => btn('recipe', r.id, `${isA ? badgeHTML(r.out) + ' ' : ''}${r.name}`, `recipe-opt flex-1 py-1 px-1 text-[${isA ? 10 : 11}px] inline-flex items-center justify-center gap-1 ${curRec.id === r.id ? 'active' : ''}`)).join('')}</div>`;
+              if (isA) statsHTML += row('Formula:', `${Object.entries(curRec.in).map(([k, q]) => `${badgeHTML(k)}${q}`).join(' + ')} ➔ ${badgeHTML(curRec.out)}${curRec.qty}`);
+          }
+          if (bt === 'silo') {
+              const tot = bufSum(b.inv), rPct = Math.min(100, (tot / ROCKET_TOT) * 100), rdy = siloReady(b), hasPwr = val >= ROCKET_ENERGY;
+              statsHTML += row('Rocket assembly:', `<span class="font-bold ${rdy ? 'text-[#2ecc71]' : 'text-[#f1c40f]'}">${tot} / ${ROCKET_TOT} (${Math.floor(rPct)}%)</span>`) + barHTML(rPct, '#f1c40f')
+                  + `<div class="grid grid-cols-2 gap-1 text-[11px]">${Object.entries(ROCKET_REQ).map(([k, q]) => `<div class="flex items-center justify-between bg-black/30 px-1.5 py-0.5 rounded">${badgeHTML(k)}<span>${b.inv[k] || 0}/${q}</span></div>`).join('')}</div>`
+                  + row('Launch impulse:', `<span class="font-bold ${hasPwr ? 'text-[#2ecc71]' : cap < ROCKET_ENERGY ? 'text-[#ff6b6b]' : 'text-[#f39c12]'}">${ROCKET_ENERGY} kJ${cap < ROCKET_ENERGY ? ` (grid cap ${cap})` : ''}</span>`);
+              ctrlHTML += `<div class="flex gap-1.5">${btn('autoLaunch', '', b.autoLaunch ? '🔄 Auto-launch: ON' : '⏸ Auto-launch: OFF', `recipe-opt flex-1 py-1.5 px-2 text-[11px] ${b.autoLaunch ? 'active' : ''}`)}${rdy && b.launchCd <= 0 ? btn('launch', '', '🚀 Launch', 'green flex-1 py-1.5 px-2') : ''}</div>`;
+          } else if (cat?.in) {
+              const inKeys = curRec ? Object.keys(curRec.in) : cat.in, outKeys = cat.out === 'ore' ? (ORE_RES[ore] ? [ORE_RES[ore]] : []) : curRec?.out ? [curRec.out] : cat.out;
+              if (inKeys.length) statsHTML += row('Input:', inKeys.map(k => `${badgeHTML(k)} ${b.inv[k] || 0}/${BUF_CAP}`).join(' '));
+              if (outKeys.length) statsHTML += row('Output:', `${outKeys.map(k => `${badgeHTML(k)} ${b.outInv[k] || 0}`).join(' ')} / ${BUF_CAP}`);
+              ctrlHTML += `<div class="flex gap-1.5">${inKeys.length ? btn('load', '', `📥 Load${bt === 'powerplant' ? ' Coal' : ''}`, 'orange flex-1 py-1.5 px-2') : ''}${outKeys.length ? btn('collect', '', '📤 Collect', 'green flex-1 py-1.5 px-2') : ''}</div>`;
+          } else if (bt === 'hatch') {
+              const d = b.hatchMode === 'dispense';
+              statsHTML += !d ? row('To storage:', '<span class="text-[#2ecc71]">Free (all 4 sides)</span>') : row('Output:', `<span class="text-[#f39c12]">Cost: ${HATCH_COST} coal / item</span>`);
+              ctrlHTML += `<div class="text-[11px] text-[#bdc3c7]">Hatch mode:</div><div class="flex gap-1.5">${btn('hatchMode', 'receive', '📥 Input', `recipe-opt flex-1 py-1 px-1.5 text-[11px] ${!d ? 'active' : ''}`)}${btn('hatchMode', 'dispense', '📤 Output', `recipe-opt flex-1 py-1 px-1.5 text-[11px] ${d ? 'active' : ''}`)}</div>`
+                  + (d ? resGrid('dispenseItem', k => b.dispenseItem === k) : '');
+          } else if (bt === 'splitter') {
+              const hasPrio = b.sides.includes(3) || b.sides.includes(0), selKeys = RES_KEYS.filter((_, i) => b.fMask & (1 << i));
+              const sc = i => { const [lbl, cls] = [['🚫 Out', 'red'], ['📥 In', 'blue'], ['📤 Out', 'green'], ['⭐ Out', 'orange']][b.sides[i]]; return btn('splitSide', i, lbl, `${cls} py-1 px-1 text-[10px]`); };
+              statsHTML += row('Filter (⭐ only / 🚫 except):', !selKeys.length ? `<span class="${hasPrio ? 'text-[#2ecc71]' : 'text-[#95a5a6]'}">All items</span>` : `${selKeys.map(k => badgeHTML(k)).join('')}${hasPrio ? '' : ' <span class="text-[#95a5a6]">(needs ⭐/🚫)</span>'}`);
+              ctrlHTML += `<div class="text-[11px] text-[#bdc3c7]">Sides (📥 In ➔ 📤 Overflow ➔ ⭐ Allow ➔ 🚫 Block):</div>
+                  <div class="grid grid-cols-3 gap-1 items-center"><div></div>${sc(3)}<div></div>${sc(2)}<div class="text-center text-[10px] text-[#95a5a6] font-bold">⚡ Node</div>${sc(0)}<div></div>${sc(1)}<div></div></div>
+                  ${resGrid('splitFilter', (_, i) => b.fMask & (1 << i))}`;
+          }
+          if (era) {
+              const { gen, use, diff } = n?.bal || { gen: 0, use: 0, diff: 0 }, unit = isSt ? 'coal' : 'kJ';
+              const bCol = diff > 0.005 ? 'text-[#2ecc71]' : diff < -0.005 ? 'text-[#ff6b6b]' : 'text-[#bdc3c7]';
+              statsHTML += `<div class="border-t border-white/10 pt-1.5 mt-0.5 flex flex-col gap-1">
+                  ${row(`${empty ? (isSt ? '⚠️ Out of coal' : '⚠️ No power') : (isSt ? '💨 Steam net' : '⚡ Power grid')} (${n?.members.length || 1}):`, `<span class="font-bold ${empty ? 'text-[#ff6b6b]' : isSt ? 'text-[#2ecc71]' : 'text-[#5dade2]'}">${val.toFixed(1)} / ${cap} ${unit}</span>`)}
+                  ${barHTML(pct, empty ? '#e74c3c' : pct < 20 ? '#f39c12' : isSt ? '#2ecc71' : '#3498db')}
+                  ${row('Net rate:', `<span class="font-bold ${bCol}">${diff > 0.005 ? '+' : ''}${diff.toFixed(2)} ${unit}/s <span class="font-normal text-[#95a5a6]">(${gen.toFixed(2)} / ${use.toFixed(2)})</span></span>`)}
+              </div>`;
+              if (isSt) ctrlHTML += btn('refuel', '', '💨 Refuel (+1 Coal)', 'blue w-full py-1.5 px-2');
+              else if (gen <= 0 && bt !== 'powerplant') statsHTML += '<div class="text-[11px] text-[#f39c12]">Connect a ⚡ Power Plant [7] to this grid</div>';
+          }
+      } else {
+          statsHTML = row('Mining:', '<span class="text-[#ecf0f1]">Wrench [E] or Miner [4]</span>');
+          ctrlHTML = btn('mine', '', `🔧 Mine ${RES[ORE_RES[ore]].name} (+1)`, 'green w-full py-1.5 px-2');
+      }
+      if (statsHTML !== lastStatsHTML) { lastStatsHTML = statsHTML; const el = $('insp-stats'); el.innerHTML = statsHTML; fillIcons(el); }
+      if (ctrlHTML !== lastCtrlHTML) { lastCtrlHTML = ctrlHTML; const el = $('insp-ctrl'); el.innerHTML = ctrlHTML; fillIcons(el); }
+  }
+
+  const getNetAt = (tx, ty) => { const id = state.bld[ty]?.[tx]?.netId; return id >= 0 ? (state.nets[id] || null) : null; };
+
+  function syncBeltLinks() {
+      eachBld((b, x, y) => {
+          if (baseType(b.type) !== 'belt') return;
+          let mask = 0;
+          for (let side = 0; side < 4; side++) {
+              if (side === b.dir) continue;
+              const [nx, ny] = step(x, y, side), nb = state.bld[ny]?.[nx], nbt = baseType(nb?.type), inDir = (side + 2) % 4;
+              if (nb && ((nbt === 'belt' && nb.dir === inDir) || (nbt === 'cross' && crossLayer(nb, inDir) > 0) || (nbt === 'splitter' && nb.sides[inDir] !== 1) || (nbt === 'hatch' && nb.hatchMode === 'dispense' && nb.dir === inDir) || (['miner', 'furnace', 'assembler'].includes(nbt) && nb.dir === inDir))) mask |= (1 << side);
+          }
+          b.inMask = (mask & (mask - 1)) ? mask : 0;
+      });
+      for (let i = state.items.length - 1; i >= 0; i--) {
+          const [ix, iy] = tileOf(state.items[i]), ib = state.bld[iy]?.[ix];
+          if (baseType(ib?.type) === 'belt' && ib.inMask) { state.res[state.items[i].type]++; state.items.splice(i, 1); updateUI(); }
+      }
+  }
+
+  function rebuildNets() {
+      syncBeltLinks();
+      eachBld(b => b.netId = -1);
+      const nets = [];
+      eachBld((b, x, y) => {
+          const era = getEra(b.type);
+          if (!era || b.netId !== -1) return;
+          const id = nets.length, members = [], q = [[x, y]];
+          b.netId = id;
+          let tot = 0;
+          while (q.length) {
+              const [cx, cy] = q.shift(), cb = state.bld[cy][cx];
+              members.push({ x: cx, y: cy, b: cb }); tot += cb.fuel || 0;
+              for (let d = 0; d < 4; d++) {
+                  const [nx, ny] = step(cx, cy, d), nb = state.bld[ny]?.[nx];
+                  if (nb && nb.netId === -1 && getEra(nb.type) === era) { nb.netId = id; q.push([nx, ny]); }
+              }
+          }
+          const cap = members.length * (era === 'steam' ? STEAM_CAP : ELEC_CAP), fuel = Math.min(cap, tot);
+          members.forEach(m => m.b.fuel = fuel / members.length);
+          nets.push({ id, era, members, fuel, cap, bal: calcNetBalance(era, members) });
+      });
+      state.nets = nets;
+  }
+
+  function addNetFuel(net, d) {
+      if (!net?.members.length) return;
+      net.fuel = Math.max(0, Math.min(net.cap, net.fuel + d));
+      const per = net.fuel / net.members.length;
+      net.members.forEach(m => m.b.fuel = per);
+  }
+
+  const badgeHTML = (k, sz = 14) => `<canvas data-sprite="${k}" width="${sz}" height="${sz}" class="inline-block shrink-0"></canvas>`;
+  function drawIcon(c, id) {
+      const p = c.getContext('2d'), s = c.width;
+      p.clearRect(0, 0, s, s); p.save(); p.scale(s / TS, s / TS);
+      if (RES[id]) renderSprite(p, id);
+      else if (id === 'wrench') renderSprite(p, 'wrench');
+      else drawBld(p, { type: id, dir: 0, timer: 0, pulse: 0, fuel: 1, recipe: null, hatchMode: 'receive', sides: defaultSplitSides(0), fMask: 0, inMask: 0, inv: { coal: 1 }, outInv: {} }, 0, 0, 1, 1);
+      p.restore();
+  }
+  const fillIcons = (root = document) => root.querySelectorAll('canvas[data-sprite]').forEach(c => drawIcon(c, c.dataset.sprite));
+
+  const ERA_TOOLS = {
+      manual: ['wrench', 'furnace', 'assembler'],
+      steam:  ['hatch', 'belt', 'cross', 'miner', 'furnace', 'assembler'],
+      elec:   ['hatch', 'ebelt', 'ecross', 'eminer', 'efurnace', 'eassembler', 'powerplant', 'esplitter', 'silo']
+  };
+
+  function setEra(era) {
+      state.era = era;
+      document.querySelectorAll('.era-tab').forEach(b => {
+          b.classList.remove('active-manual', 'active-steam', 'active-elec');
+          if (b.dataset.era === era) b.classList.add(`active-${era}`);
+      });
+      const allowed = ERA_TOOLS[era] || [];
+      document.querySelectorAll('#bottom-bar .tool-btn').forEach(b => {
+          const match = b.dataset.era === era;
+          b.style.display = match ? 'flex' : 'none';
+          if (match) b.classList.toggle('active', b.dataset.tool === state.tool);
+      });
+      if (CAT_MAP[state.tool] && !allowed.includes(state.tool)) selectTool('wrench');
+  }
+
+  const mkModal = (id, title, bodyCls, bodyHTML) => `<div id="${id}" onclick="if(event.target===this)toggleModal('${id}',false)" class="modal-bg hidden"><div class="modal-box ${bodyCls}"><div class="modal-hd"><h2 class="text-base font-bold">${title}</h2><button onclick="toggleModal('${id}',false)" class="ui-btn hover:!bg-[#c0392b] w-7 h-7">✖</button></div>${bodyHTML}</div></div>`;
+
+  function initUI() {
+      $('modals').innerHTML = mkModal('save-modal', '💾 Save & Load', 'max-w-[480px]', `<div class="p-4 flex flex-col gap-3 text-xs"><div class="text-[#bdc3c7]">Saves <b>map seed (deposits), buildings (with settings) and inventory</b> (Seed + Deflate compression). Machine buffers and items on belts are not saved.</div><textarea id="save-code-box" rows="5" placeholder="Your save code will appear here, or paste a code to load..." class="w-full bg-[#181a1d] border border-[#4a4f57] focus:border-[#3498db] rounded-lg p-2.5 text-[11px] font-mono text-[#ecf0f1] outline-none resize-none"></textarea><div class="flex gap-2"><button onclick="exportSaveString()" class="ui-btn blue flex-1 py-2 px-3">📋 Copy</button><button onclick="importSaveString()" class="ui-btn green flex-1 py-2 px-3">📥 Load</button></div></div>`);
+
+      $('top-resources').innerHTML = Object.entries(RES).map(([k]) => `<div class="res-pill">${badgeHTML(k, 16)}<span id="res-${k}">0</span></div>`).join('')
+          + `<div id="rocket-pill" class="res-pill hidden !border-[#f1c40f] text-[#f1c40f]">🚀 <span id="rocket-count">0</span></div>`;
+
+      $('side-bar').innerHTML = [
+          ['wrench', '<canvas data-sprite="wrench" width="26" height="26" class="block"></canvas>', 'E', "selectTool('wrench')", ''],
+          ['clip', '<span class="clip-ico">📋</span><canvas class="clip-cvs hidden block" width="26" height="26"></canvas>', 'C', "selectTool('clip')", ''],
+          ['pan', '📷', 'M', "selectTool('pan')", 'active'],
+          ['', '<canvas id="side-dir-icon" width="24" height="24" class="block"></canvas>', 'R', 'rotateDir()', ''],
+          ['delete', '❌', 'X', "selectTool('delete')", 'delete-btn'],
+          ['', '💾', 'P', "toggleModal('save-modal',true)", 'hover:!bg-[#1e3d2f] !border-[#2ecc71] text-[#2ecc71]']
+      ].map(([tool, icon, hk, fn, cls]) => `<button class="side-btn ${cls}" ${tool ? `data-tool="${tool}"` : ''} onclick="${fn}">${icon}<span class="absolute bottom-0.5 right-[3px] text-[8px] text-[#95a5a6] leading-none">${hk}</span></button>`).join('');
+      drawArrows($('side-dir-icon').getContext('2d'), [[16, 12, 8, 0]], '#f39c12', 3.2);
+
+      const bar = $('bottom-bar');
+      const addBarBtn = (era, it) => {
+          const btn = document.createElement('button');
+          btn.className = 'tool-btn'; btn.dataset.tool = it.id; btn.dataset.era = era; btn.onclick = () => selectTool(it.id);
+          const costHTML = it.cost
+              ? Object.entries(it.cost).map(([r, q]) => `<span class="inline-flex items-center gap-0.5 text-[10px] font-bold leading-none">${badgeHTML(r)}${q}</span>`).join('')
+              : `<span class="text-[10px] font-bold text-[#f1c40f] leading-tight">Mine / Edit</span>`;
+          btn.innerHTML = `<span class="absolute top-0.5 right-1 text-[8px] text-[#95a5a6] leading-none">${it.hk}</span><canvas data-sprite="${it.id}" width="44" height="44" class="w-[32px] h-[32px] shrink-0 block"></canvas><div class="flex flex-col items-start justify-center gap-0.5 bg-black/30 px-1.5 py-0.5 rounded">${costHTML}</div>`;
+          bar.appendChild(btn);
+      };
+      Object.entries(ERA_TOOLS).forEach(([era, ids]) => ids.forEach(id => CAT_MAP[id] && addBarBtn(era, CAT_MAP[id])));
+      setEra('manual');
+      fillIcons();
+  }
+
+  function resizeCanvas() {
+      const w = Math.round(container.clientWidth), h = Math.round(container.clientHeight);
+      if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+      clampCam();
+  }
+  const clampCam = () => { cam.x = Math.max(0, Math.min(COLS * TS, cam.x)); cam.y = Math.max(0, Math.min(ROWS * TS, cam.y)); };
+  function setZoom(z, sx = canvas.width / 2, sy = canvas.height / 2) {
+      const nz = Math.max(cam.min, Math.min(cam.max, z));
+      if (nz === cam.zoom) return;
+      const wx = (sx - canvas.width / 2) / cam.zoom + cam.x, wy = (sy - canvas.height / 2) / cam.zoom + cam.y;
+      cam.zoom = nz; cam.x = wx - (sx - canvas.width / 2) / nz; cam.y = wy - (sy - canvas.height / 2) / nz; clampCam();
+  }
+
+  let toastT;
+  function toast(msg, ok = false) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.style.backgroundColor = ok ? 'rgba(46,204,113,.45)' : 'rgba(231,76,60,.45)';
+      t.style.borderColor = 'rgba(255,255,255,.2)';
+      t.style.opacity = '1';
+      clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = '0', 2200);
+  }
+  function updateUI() {
+      for (const k in RES) {
+          $(`res-${k}`).textContent = fmtRes(state.res[k]);
+          if (state.res[k] >= 1e6 && !state.won) { state.won = true; toast(`🏆 ACHIEVEMENT! 1M ${RES[k].name} reached!`, 1); }
+      }
+      const rp = $('rocket-pill');
+      if (rp) { rp.classList.toggle('hidden', !state.launches); $('rocket-count').textContent = state.launches; }
+  }
+  function selectTool(tool) {
+      const it = CAT_MAP[tool];
+      if (it && it.era !== 'all' && !(ERA_TOOLS[state.era] || []).includes(tool)) {
+          const targetEra = Object.keys(ERA_TOOLS).find(e => ERA_TOOLS[e].includes(tool));
+          if (targetEra) setEra(targetEra);
+      }
+      state.tool = tool;
+      document.querySelectorAll('.tool-btn, .side-btn').forEach(b => { if (b.dataset.tool) b.classList.toggle('active', b.dataset.tool === tool); });
+      container.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
+      if (tool !== 'wrench' && tool !== 'pan') closeInspector();
+  }
+  function rotateDir() {
+      state.dir = (state.dir + 1) % 4;
+      $('side-dir-icon').style.transform = `rotate(${state.dir * 90}deg)`;
+      const { x, y } = state.hover, b = state.bld[y]?.[x];
+      if (!b || b.type === 'powerplant' || b.type === 'silo') return;
+      b.dir = state.dir;
+      if (baseType(b.type) === 'splitter') { b.sides = [b.sides[3], b.sides[0], b.sides[1], b.sides[2]]; if (state.sel?.x === x && state.sel?.y === y) renderInspector(); }
+      syncBeltLinks();
+  }
+  function demolishTile(tx, ty) {
+      const b = state.bld[ty]?.[tx];
+      if (!b) return;
+      for (const r in CAT_MAP[b.type].cost) state.res[r] += CAT_MAP[b.type].cost[r];
+      if (getEra(b.type) === 'steam' && b.fuel >= 1) state.res.coal += Math.floor(b.fuel);
+      for (const buf of [b.inv, b.outInv]) if (buf) for (const k in buf) state.res[k] += buf[k] || 0;
+      state.bld[ty][tx] = null;
+      if (state.sel?.x === tx && state.sel?.y === ty) closeInspector();
+      for (let i = state.items.length - 1; i >= 0; i--) {
+          const [ix, iy] = tileOf(state.items[i]);
+          if (ix === tx && iy === ty) { state.res[state.items[i].type]++; state.items.splice(i, 1); }
+      }
+      rebuildNets(); updateUI();
+  }
+  function tileAction(tx, ty, isRight = false, single = false) {
+      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return;
+      const b = state.bld[ty][tx], t = state.tool;
+      if (isRight) { if (t === 'delete' || CAT_MAP[t]?.cost) demolishTile(tx, ty); return; }
+      if (t === 'delete') return demolishTile(tx, ty);
+      if (t === 'pan') return;
+      if (t === 'clip') {
+          if (!state.clip) { if (single && b) copyBldCfg(b); }
+          else if (!b) { if (single) { setClip(null); toast('📋 Clipboard cleared'); } }
+          else if (canPasteBld(b, state.clip)) pasteBldCfg(b);
+          return;
+      }
+      if (t === 'wrench') {
+          if (b || state.grid[ty][tx]) {
+              state.sel = { x: tx, y: ty }; renderInspector();
+          } else closeInspector();
+          return;
+      }
+      if (b) {
+          if (b.type === t && t !== 'powerplant' && t !== 'silo') { b.dir = state.dir; if (baseType(t) === 'splitter') b.sides = defaultSplitSides(state.dir); syncBeltLinks(); }
+          return;
+      }
+      if (baseType(t) === 'miner' && !state.grid[ty][tx]) return single && toast('Miner must be placed on ore or coal!');
+      const cost = CAT_MAP[t]?.cost;
+      if (!cost) return;
+      for (const r in cost) if (state.res[r] < cost[r]) return single && toast(`Not enough: ${RES[r].name}!`);
+      for (const r in cost) state.res[r] -= cost[r];
+      state.bld[ty][tx] = newBld(t, state.dir);
+      rebuildNets(); updateUI();
+  }
+
+  const ptrs = new Map();
+  let actDown = false, rightDown = false, panning = false, pinchDist = 0, spaceDown = false;
+  const toTile = (cx, cy) => {
+      resizeCanvas();
+      const r = canvas.getBoundingClientRect(), sx = r.width > 0 ? (cx - r.left) * (canvas.width / r.width) : (cx - r.left), sy = r.height > 0 ? (cy - r.top) * (canvas.height / r.height) : (cy - r.top);
+      return { x: Math.floor(((sx - canvas.width / 2) / cam.zoom + cam.x) / TS), y: Math.floor(((sy - canvas.height / 2) / cam.zoom + cam.y) / TS) };
+  };
+
+  canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) { actDown = false; panning = true; const [p1, p2] = [...ptrs.values()]; pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y); return; }
+      if (e.button === 1 || (e.button === 0 && (state.tool === 'pan' || spaceDown))) { panning = true; container.style.cursor = 'grabbing'; return; }
+      if (e.button === 2 && state.tool !== 'delete' && !CAT_MAP[state.tool]?.cost) return;
+      actDown = true; rightDown = e.button === 2;
+      const { x, y } = toTile(e.clientX, e.clientY); state.hover = { x, y }; tileAction(x, y, rightDown, true);
+  });
+  canvas.addEventListener('pointermove', e => {
+      const prev = ptrs.get(e.pointerId);
+      if (prev) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) {
+          const [p1, p2] = [...ptrs.values()], dist = Math.hypot(p2.x - p1.x, p2.y - p1.y), r = canvas.getBoundingClientRect();
+          if (pinchDist > 0) setZoom(cam.zoom * (dist / pinchDist), (p1.x + p2.x) / 2 - r.left, (p1.y + p2.y) / 2 - r.top);
+          pinchDist = dist; return;
+      }
+      if (panning && prev) { cam.x -= (e.clientX - prev.x) / cam.zoom; cam.y -= (e.clientY - prev.y) / cam.zoom; clampCam(); return; }
+      const { x, y } = toTile(e.clientX, e.clientY), ch = x !== state.hover.x || y !== state.hover.y;
+      state.hover = { x, y };
+      if (actDown && ch && state.tool !== 'pan') tileAction(x, y, rightDown, false);
+  });
+  const endPtr = e => {
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) pinchDist = 0;
+      if (!ptrs.size) { actDown = rightDown = panning = false; container.style.cursor = (state.tool === 'pan' || spaceDown) ? 'grab' : 'crosshair'; }
+  };
+  canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); setZoom(cam.zoom * (e.deltaY < 0 ? 1.12 : 0.88), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  const keys = {}, ERA_ORDER = ['manual', 'steam', 'elec'];
+  const HOTKEYS = { KeyQ: () => setEra(ERA_ORDER[(ERA_ORDER.indexOf(state.era) + 1) % ERA_ORDER.length]), KeyE: () => selectTool('wrench'), KeyC: () => selectTool('clip'), KeyM: () => selectTool('pan'), KeyX: () => selectTool('delete'), KeyR: () => rotateDir(), Digit1: () => selectTool('hatch'), Digit7: () => state.era === 'elec' && selectTool('powerplant'), Digit8: () => state.era === 'elec' && selectTool('esplitter'), Digit9: () => state.era === 'elec' && selectTool('silo') };
+  const NUM_TOOLS = { Digit2: 'belt', Digit3: 'cross', Digit4: 'miner', Digit5: 'furnace', Digit6: 'assembler' };
+  window.addEventListener('keydown', e => {
+      if (!$('save-modal').classList.contains('hidden')) { if (e.key === 'Escape') toggleModal('save-modal', false); return; }
+      if (e.key === 'Escape') return state.sel ? closeInspector() : selectTool('wrench');
+      if (!e.ctrlKey && !e.metaKey && e.code === 'KeyP') return toggleModal('save-modal');
+      keys[e.code] = true;
+      if (e.code === 'Space' && !spaceDown) { e.preventDefault(); spaceDown = true; if (!panning) container.style.cursor = 'grab'; }
+      else if (HOTKEYS[e.code]) HOTKEYS[e.code]();
+      else if (NUM_TOOLS[e.code]) selectTool((state.era === 'elec' ? 'e' : '') + NUM_TOOLS[e.code]);
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') { spaceDown = false; if (!panning) container.style.cursor = state.tool === 'pan' ? 'grab' : 'crosshair'; } });
+
+  const dirFromVec = (dx, dy) => dx ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+  const crossLayer = (b, d) => (!b || baseType(b.type) !== 'cross' || d == null) ? -1 : d === b.dir ? 1 : d === (b.dir + 1) % 4 ? 2 : -1;
+
+  function routeSplitter(tx, ty, b, type, fromDir) {
+      if (fromDir !== null && b.sides[(fromDir + 2) % 4] !== 1) return false;
+      const net = getNetAt(tx, ty), cost = CAT_MAP[b.type].fuel;
+      if (!net || net.fuel < cost) return false;
+      const hit = (b.fMask & (1 << RES_KEYS.indexOf(type))) !== 0;
+      const prio = [0, 1, 2, 3].filter(i => b.sides[i] === 3 ? (hit || !b.fMask) : (b.sides[i] === 0 && !hit && b.fMask));
+      const norm = [0, 1, 2, 3].filter(i => b.sides[i] === 2);
+      for (const pool of [prio, norm]) {
+          for (let k = 0; k < pool.length; k++) {
+              const d = pool[(b.rr + k) % pool.length], [nx, ny] = step(tx, ty, d);
+              if (spawnItem(nx, ny, type, d)) { b.rr = (b.rr + 1) % 12; addNetFuel(net, -cost); b.pulse = 1; return true; }
+          }
+      }
+      return false;
+  }
+
+  function spawnItem(tx, ty, type, fromDir = null) {
+      const b = state.bld[ty]?.[tx];
+      if (!b) return false;
+      const bt = baseType(b.type);
+      if (bt === 'splitter') return routeSplitter(tx, ty, b, type, fromDir);
+      if (bt === 'hatch' && b.hatchMode !== 'dispense') { state.res[type]++; b.pulse = 1; updateUI(); return true; }
+      if (bt === 'belt' && b.inMask) {
+          if (fromDir !== null && !(b.inMask & (1 << ((fromDir + 2) % 4)))) return false;
+          const net = getNetAt(tx, ty), cost = CAT_MAP[b.type].fuel;
+          if (!net || net.fuel < cost) return false;
+          const [ox, oy] = step(tx, ty, b.dir);
+          if (!spawnItem(ox, oy, type, b.dir)) return false;
+          addNetFuel(net, -cost); b.pulse = 1; return true;
+      }
+      if (bt === 'belt' || bt === 'cross') {
+          const isC = bt === 'cross', layer = isC ? crossLayer(b, fromDir) : 0;
+          if (isC && layer < 0) return false;
+          if (!isC && fromDir !== null && b.dir === (fromDir + 2) % 4) return false;
+          const dir = DIRS[isC ? fromDir : b.dir], inDir = DIRS[fromDir ?? b.dir], off = isC ? 0.32 : 0.42;
+          const px = (tx + 0.5 - inDir.dx * off) * TS, py = (ty + 0.5 - inDir.dy * off) * TS;
+          if (state.items.some(it => {
+              const [otx, oty] = tileOf(it);
+              if (isC && otx === tx && oty === ty && crossLayer(b, dirFromVec(it.dx, it.dy)) !== layer) return false;
+              return Math.hypot(it.x - px, it.y - py) < TS * ITEM_GAP;
+          })) return false;
+          state.items.push({ type, x: px, y: py, dx: dir.dx, dy: dir.dy });
+          return true;
+      }
+      if (!CAT_MAP[b.type]?.in?.includes(type)) return false;
+      const rec = getRecipe(b);
+      if (rec && !rec.in[type]) return false;
+      const used = rec?.anyOf ? (b.inv.ironOre || 0) + (b.inv.copperOre || 0) : (b.inv[type] || 0);
+      const cap = bt === 'silo' ? ROCKET_REQ[type] : BUF_CAP;
+      return used < cap ? (b.inv[type] = (b.inv[type] || 0) + 1, true) : false;
+  }
+
+  function runCycle(b, net, dt) {
+      const { time, fuel } = CAT_MAP[b.type];
+      if (b.timer < time) {
+          const rate = fuel / time, stepDt = Math.min(dt, time - b.timer), need = rate * stepDt;
+          if (net.fuel >= need) { addNetFuel(net, -need); b.timer += stepDt; }
+          else { b.timer += net.fuel / rate; addNetFuel(net, -net.fuel); }
+          b.active = true;
+      }
+      return b.timer >= time;
+  }
+
+  const emit = (b, ox, oy, it, outTot, qty = 1) => {
+      let rem = qty;
+      if (spawnItem(ox, oy, it, b.dir)) rem--;
+      if (rem === 0 || outTot + rem <= BUF_CAP) { if (rem > 0) b.outInv[it] = (b.outInv[it] || 0) + rem; b.timer = 0; b.active = true; return true; }
+      if (rem < qty) { b.timer = 0; b.active = true; return true; }
+      return false;
+  };
+
+  const siloReady = b => b?.type === 'silo' && Object.entries(ROCKET_REQ).every(([k, q]) => (b.inv[k] || 0) >= q);
+  const addPuff = (x, y, vx, vy, r, max) => state.puffs.push({ x, y, vx, vy, r, life: 0, max });
+
+  function tick(dt) {
+      const s = (1150 / cam.zoom) * dt, rnd = n => (Math.random() - 0.5) * n;
+      cam.x += ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)) * s;
+      cam.y += ((keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)) * s;
+      clampCam();
+
+      eachBld((b, x, y) => {
+          b.active = false;
+          if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt * 3.5);
+          const net = getNetAt(x, y), [ox, oy] = step(x, y, b.dir), bt = baseType(b.type), era = getEra(b.type);
+
+          if (bt === 'silo') {
+              if (b.launchCd > 0) b.launchCd = Math.max(0, b.launchCd - dt);
+              if (b.autoLaunch && b.launchCd <= 0 && siloReady(b) && net?.fuel >= ROCKET_ENERGY) fireRocket(b, x, y, true);
+          } else if (bt === 'hatch') {
+              if (b.hatchMode === 'dispense') {
+                  const it = b.dispenseItem, tb = state.bld[oy]?.[ox], tNet = it === 'coal' && getEra(tb?.type) === 'steam' && ['miner', 'furnace', 'assembler'].includes(baseType(tb.type)) ? getNetAt(ox, oy) : null;
+                  const ok = tNet ? (tNet.fuel <= tNet.cap * 0.5 && state.res.coal >= HATCH_COST) : (state.res.coal >= HATCH_COST + +(it === 'coal') && state.res[it] >= 1);
+                  if (ok) {
+                      if ((b.timer += dt) >= 1 && (tNet ? (addNetFuel(tNet, 1), tNet.members.forEach(m => m.b.pulse = 1), 1) : spawnItem(ox, oy, it, b.dir) && state.res[it]--)) {
+                          state.res.coal -= HATCH_COST; b.timer = 0; b.pulse = 1; updateUI();
+                      }
+                  } else b.timer = 0;
+              }
+          } else if (bt === 'powerplant') {
+              if ((b.inv.coal || 0) >= 1 && net && (b.timer > 0 || net.fuel <= net.cap * 0.5)) {
+                  b.active = true;
+                  if ((b.timer += dt) >= 2) { b.inv.coal--; b.timer = 0; addNetFuel(net, GEN_COAL); }
+              } else b.timer = 0;
+          } else {
+              for (const k in b.outInv) if (b.outInv[k] > 0) { if (spawnItem(ox, oy, k, b.dir)) b.outInv[k]--; break; }
+              const outTot = bufSum(b.outInv), hasFuel = net?.fuel > 0.0001;
+              if (bt === 'miner') {
+                  const ore = state.grid[y][x], needNet = b.type === 'miner' && ore === 'coal' && net?.fuel <= net.cap * 0.5;
+                  if (ore && hasFuel && (needNet || outTot < BUF_CAP) && runCycle(b, net, dt)) {
+                      if (needNet) { addNetFuel(net, 1); b.timer = 0; b.active = true; }
+                      else emit(b, ox, oy, ORE_RES[ore], outTot);
+                  }
+              } else if (bt === 'furnace' || bt === 'assembler') {
+                  const rec = getRecipe(b), ready = rec.anyOf ? Object.keys(rec.in).some(k => b.inv[k] > 0) : Object.entries(rec.in).every(([k, q]) => (b.inv[k] || 0) >= q);
+                  if (ready && hasFuel && outTot < BUF_CAP && runCycle(b, net, dt)) {
+                      const outIt = rec.anyOf ? (b.inv.ironOre > 0 ? 'ironPlate' : 'copperPlate') : rec.out;
+                      if (emit(b, ox, oy, outIt, outTot, rec.qty || 1)) {
+                          if (rec.anyOf) b.inv[outIt === 'ironPlate' ? 'ironOre' : 'copperOre']--;
+                          else for (const [k, q] of Object.entries(rec.in)) b.inv[k] -= q;
+                      }
+                  } else if (!ready) b.timer = 0;
+              }
+          }
+
+          if (b.active && (bt === 'powerplant' || (era === 'steam' && bt !== 'belt' && bt !== 'cross')) && (b.puffT += dt) >= 0.35 && state.puffs.length <= 180) {
+              b.puffT = 0; addPuff((x + 0.5) * TS + rnd(6), (y + 0.25) * TS, 5 + Math.random() * 8, -16 - Math.random() * 10, 2.5 + Math.random() * 2, 0.75 + Math.random() * 0.45);
+          }
+      });
+
+      for (let i = state.rockets.length - 1; i >= 0; i--) {
+          const r = state.rockets[i], lift = (r.t += dt) >= 1.5;
+          if (lift) r.y += (r.vy -= 260 * dt) * dt;
+          if ((r.puffT += dt) >= 0.05) {
+              r.puffT = 0;
+              for (let k = lift ? 2 : 3; k--;) addPuff(r.x + rnd(18), r.y + 22, rnd(lift ? 35 : 95), lift ? 30 + Math.random() * 40 : (Math.random() - 0.3) * 35, 6 + Math.random() * 6, 1.1 + Math.random() * 0.6);
+          }
+          if (r.y < cam.y - (canvas.height / 2) / cam.zoom - 240) state.rockets.splice(i, 1);
+      }
+
+      const baseSpd = TS * 1.4, m = TS * ITEM_GAP;
+      let retItems = false;
+      for (let i = state.items.length - 1; i >= 0; i--) {
+          const it = state.items[i], [tx, ty] = tileOf(it), b = state.bld[ty]?.[tx], bt = baseType(b?.type);
+          if (['hatch', 'furnace', 'assembler', 'powerplant', 'silo'].includes(bt) && spawnItem(tx, ty, it.type)) { state.items.splice(i, 1); continue; }
+          if ((bt !== 'belt' && bt !== 'cross') || (bt === 'belt' && b.inMask)) { state.res[it.type]++; state.items.splice(i, 1); retItems = true; continue; }
+          const net = getNetAt(tx, ty);
+          if (!net || net.fuel <= 0.0001) continue;
+
+          const isC = bt === 'cross', spd = baseSpd * (getEra(b.type) === 'elec' ? 2.5 : 1);
+          let dIdx = isC ? dirFromVec(it.dx, it.dy) : b.dir;
+          if (isC && crossLayer(b, dIdx) < 0) dIdx = b.dir;
+          const dir = DIRS[dIdx], myLayer = isC ? crossLayer(b, dIdx) : 0, cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
+          it.dx = dir.dx; it.dy = dir.dy;
+          let nx = it.x + (dir.dx ? dir.dx * spd * dt : (cx - it.x) * 8 * dt), ny = it.y + (dir.dy ? dir.dy * spd * dt : (cy - it.y) * 8 * dt);
+
+          const [bx, by] = step(tx, ty, dIdx), nb = state.bld[by]?.[bx], nbt = baseType(nb?.type);
+          if (((nx - cx) * dir.dx + (ny - cy) * dir.dy) > TS / 2 - m && !((nbt === 'belt' && nb.dir !== (dIdx + 2) % 4 && !nb.inMask) || (nbt === 'cross' && crossLayer(nb, dIdx) > 0))) {
+              if (nb && spawnItem(bx, by, it.type, dIdx)) { state.items.splice(i, 1); continue; }
+              if (dir.dx) nx = cx + dir.dx * (TS / 2 - m); else ny = cy + dir.dy * (TS / 2 - m);
+          }
+
+          const blocked = state.items.some((o, j) => {
+              if (i === j) return false;
+              const dn = Math.hypot(o.x - nx, o.y - ny), do_ = Math.hypot(o.x - it.x, o.y - it.y);
+              if (dn >= TS * ITEM_GAP || dn >= do_) return false;
+              const [otx, oty] = tileOf(o), ob = state.bld[oty]?.[otx], obt = baseType(ob?.type), oLayer = obt === 'cross' ? crossLayer(ob, dirFromVec(o.dx, o.dy)) : 0;
+              if ((isC && obt === 'cross' && otx === tx && oty === ty && oLayer !== myLayer) || (!isC && obt === 'cross' && oLayer !== crossLayer(ob, dIdx)) || (isC && !obt && oLayer !== myLayer)) return false;
+              return ((o.x - it.x) * dir.dx + (o.y - it.y) * dir.dy) > 1 && Math.abs((o.x - it.x) * dir.dy - (o.y - it.y) * dir.dx) < TS * 0.32;
+          });
+          const dist = !blocked && Math.hypot(nx - it.x, ny - it.y);
+          if (dist > 0.001) { const need = (dist / TS) * CAT_MAP[b.type].fuel, r = Math.min(1, net.fuel / need); addNetFuel(net, -need * r); it.x += (nx - it.x) * r; it.y += (ny - it.y) * r; }
+      }
+      if (retItems) updateUI();
+      for (let i = state.puffs.length - 1; i >= 0; i--) { const p = state.puffs[i]; if ((p.life += dt) >= p.max) state.puffs.splice(i, 1); else { p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 4.5; } }
+  }
+
+  function drawRocketBody(t, cx, cy, stage, burn) {
+      t.save(); t.translate(cx, cy);
+      if (stage >= 0.25) { box(t, -10, 4, 20, 14, '#bdc3c7', '#1c2833'); box(t, -6, 18, 12, 4, '#2c3e50', '#111', 1); }
+      if (stage >= 0.5) { box(t, -9, -14, 18, 18, '#ecf0f1', '#1c2833'); box(t, -9, -4, 18, 4, '#3498db'); }
+      if (stage >= 0.75) for (const s of [-1, 1]) {
+          box(t, s > 0 ? 10 : -15, -2, 5, 18, '#95a5a6', '#1c2833', 1.2);
+          OPS.poly(t, 0, 0, '#e74c3c', '#1c2833', 1.2, [10 * s, 10, 18 * s, 20, 10 * s, 18]);
+      }
+      if (stage >= 1) { OPS.poly(t, 0, 0, '#e74c3c', '#1c2833', 1.5, [0, -28, 9, -14, -9, -14]); dot(t, 0, -8, 3, '#2980b9', '#1c2833', 1); }
+      if (burn) {
+          const fl = 14 + Math.sin(gTime * 55) * 6;
+          for (const [col, w, k] of [['#e67e22', 7, 1], ['#f1c40f', 4, 0.65]]) OPS.poly(t, 0, 0, col, 0, 0, [-w, 22, 0, 22 + fl * k, w, 22]);
+      }
+      t.restore();
+  }
+
+  function drawSiloComplex(t, b, x, y) {
+      const cx = (x + 0.5) * TS, cy = (y + 0.5) * TS, sz = 104, hs = sz / 2;
+      box(t, cx - hs + 4, cy - hs + 5, sz, sz, 'rgba(0,0,0,.4)');
+      box(t, cx - hs, cy - hs, sz, sz, '#34495e', '#141c24', 2.5);
+      box(t, cx - hs + 6, cy - hs + 6, sz - 12, sz - 12, '#2c3e50', '#f1c40f', 2);
+      dot(t, cx, cy, 26, '#0b0e12', '#5dade2', 2);
+      for (const ox of [-hs + 5, hs - 13]) for (const oy of [-hs + 5, hs - 13]) box(t, cx + ox, cy + oy, 8, 8, '#7f8c8d', '#1c2833');
+      const pct = bufSum(b.inv) / ROCKET_TOT;
+      if (pct > 0) drawRocketBody(t, cx, cy, pct, false);
+  }
+
+  let animOff = 0, elecOff = 0, gTime = 0, inspT = 0;
+  const ORE_BG = { iron: 'rgba(93,173,226,.42)', copper: 'rgba(230,126,34,.42)', coal: 'rgba(18,22,26,.65)' }, ORE_FG = { iron: '#5dade2', copper: '#e67e22', coal: '#111417' };
+
+  function draw(dt) {
+      animOff = (animOff + dt * TS * 1.4) % BELT_STEP; elecOff = (elecOff + dt * TS * 3.5) % BELT_STEP; gTime += dt;
+      box(ctx, 0, 0, canvas.width, canvas.height, '#1c2b17');
+      ctx.save(); ctx.translate(canvas.width / 2, canvas.height / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y);
+      box(ctx, 0, 0, COLS * TS, ROWS * TS, '#314c29', '#536b4b', 4);
+      const hw = (canvas.width / 2) / cam.zoom, hh = (canvas.height / 2) / cam.zoom;
+      const c0 = Math.max(0, Math.floor((cam.x - hw) / TS)), c1 = Math.min(COLS - 1, Math.ceil((cam.x + hw) / TS));
+      const r0 = Math.max(0, Math.floor((cam.y - hh) / TS)), r1 = Math.min(ROWS - 1, Math.ceil((cam.y + hh) / TS)), detail = cam.zoom >= 0.45;
+
+      if (detail) {
+          ctx.strokeStyle = 'rgba(18,32,14,.25)'; ctx.lineWidth = 1; ctx.beginPath();
+          for (let x = c0; x <= c1 + 1; x++) { ctx.moveTo(x * TS, r0 * TS); ctx.lineTo(x * TS, (r1 + 1) * TS); }
+          for (let y = r0; y <= r1 + 1; y++) { ctx.moveTo(c0 * TS, y * TS); ctx.lineTo((c1 + 1) * TS, y * TS); }
+          ctx.stroke();
+      }
+
+      const nt = state.sel || (state.tool === 'wrench' ? state.hover : null), hNet = nt ? getNetAt(nt.x, nt.y) : null, blink = 0.5 + 0.5 * Math.sin(gTime * 7), silos = [];
+      const hlNet = (b, px, py) => hNet && b.netId === hNet.id && box(ctx, px + 1, py + 1, 42, 42, 0, hNet.fuel > 0.0001 ? (hNet.era === 'elec' ? 'rgba(93,173,226,.85)' : 'rgba(52,152,219,.75)') : 'rgba(231,76,60,.85)', 2);
+      for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
+          const px = x * TS, py = y * TS, ore = state.grid[y][x], b = state.bld[y][x];
+          if (ore) {
+              box(ctx, px + 2, py + 2, 40, 40, ORE_BG[ore]); ctx.fillStyle = ORE_FG[ore];
+              for (const [ox, oy, w, h] of [[8, 10, 6, 6], [24, 22, 8, 6], [14, 28, 5, 5]]) ctx.fillRect(px + ox, py + oy, w, h);
+              if (ore === 'coal') { ctx.fillStyle = '#48525c'; ctx.fillRect(px + 9, py + 11, 2, 2); ctx.fillRect(px + 25, py + 23, 3, 2); }
+          }
+          if (!b) continue;
+          const bt = baseType(b.type);
+          if (bt === 'silo') { silos.push([b, x, y]); continue; }
+          drawBld(ctx, b, px, py, 1, 0); hlNet(b, px, py);
+          const era = getEra(b.type), noEnergy = bt === 'powerplant' ? (b.inv.coal || 0) < 1 : (!b.fuel || b.fuel <= 0.0001);
+          if (detail && era && bt !== 'belt' && bt !== 'cross' && bt !== 'splitter' && noEnergy) {
+              ctx.save(); ctx.globalAlpha = 0.45 + 0.55 * blink;
+              OPS.poly(ctx, px, py, (era === 'steam' || bt === 'powerplant') ? '#e74c3c' : '#f1c40f', '#111417', 1.6, [22, 11, 33, 31, 11, 31]);
+              ctx.restore();
+          }
+      }
+
+      const renderItem = (it, over) => {
+          const sc = (over ? 18 : 16) / TS;
+          ctx.save();
+          if (over) { ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2; }
+          ctx.translate(it.x, it.y - (over ? 1.5 : 0)); ctx.scale(sc, sc); renderSprite(ctx, it.type, -22, -22); ctx.restore();
+      };
+      const topItems = [];
+      for (const it of state.items) {
+          if (Math.abs(it.x - cam.x) > hw + TS || Math.abs(it.y - cam.y) > hh + TS) continue;
+          const [ix, iy] = tileOf(it), cb = state.bld[iy]?.[ix];
+          if (baseType(cb?.type) === 'cross') { if (crossLayer(cb, dirFromVec(it.dx, it.dy)) === 1) topItems.push(it); continue; }
+          renderItem(it, false);
+      }
+      for (const it of topItems) renderItem(it, true);
+      for (const [sb, sx, sy] of silos) { drawSiloComplex(ctx, sb, sx, sy); hlNet(sb, sx * TS, sy * TS); }
+      for (const p of state.puffs) dot(ctx, p.x, p.y, p.r, `rgba(236,240,241,${(1 - p.life / p.max) * 0.42})`);
+      for (const r of state.rockets) drawRocketBody(ctx, r.x + (r.t < 1.5 ? (Math.random() - 0.5) * 3 : 0), r.y, 1, true);
+      if (state.sel) box(ctx, state.sel.x * TS + 1.5, state.sel.y * TS + 1.5, 41, 41, 0, '#f1c40f', 3);
+
+      const { x: hx, y: hy } = state.hover;
+      if (state.tool !== 'pan' && !spaceDown && !panning && !state.sel && hx >= 0 && hx < COLS && hy >= 0 && hy < ROWS) {
+          box(ctx, hx * TS + 2, hy * TS + 2, 40, 40, 0, state.tool === 'delete' ? '#e74c3c' : (state.tool === 'clip' && state.clip) ? '#2ecc71' : '#f1c40f', 2);
+      }
+      ctx.restore();
+  }
+
+  function drawPort(t, cx, cy, dirIdx, col) {
+      const d = DIRS[dirIdx];
+      t.save(); t.translate(cx + d.dx * 18, cy + d.dy * 18); t.rotate((dirIdx * Math.PI) / 2);
+      box(t, -4, -6, 8, 12, '#1c2833'); t.fillStyle = col; t.beginPath(); t.moveTo(-2, -4); t.lineTo(3, 0); t.lineTo(-2, 4); t.closePath(); t.fill(); t.restore();
+  }
+  const drawProg = (t, px, py, ratio, col) => { if (ratio > 0) { box(t, px + 5, py + 37, 34, 4, 'rgba(0,0,0,.7)'); box(t, px + 6, py + 38, 32 * Math.min(1, ratio), 2, col); } };
+  const drawBeltRun = (t, rx, ry, rw, rh, bg, st, sh, col, sz, lw, vert) => {
+      box(t, rx, ry, rw, rh, bg, st);
+      t.save(); t.beginPath(); t.rect(rx, ry, rw, rh); t.clip();
+      const pts = []; for (let p = -TS; p <= TS; p += BELT_STEP) pts.push(vert ? [0, p + sh + 3, 0, sz] : [p + sh + 3, 0, sz, 0]);
+      drawArrows(t, pts, col, lw); t.restore();
+  };
+
+  const BLD_PAINTERS = {
+      miner: (t, b, cx, cy, px, py, e) => drawGear(t, cx, cy, 11, 7.5, b.active ? gTime * (e ? 11 : 8) : 0.4, '#7f8c8d'),
+      furnace: (t, b, cx, cy, px, py, e, ic) => { t.fillStyle = (b.active || ic) ? (e ? '#3498db' : '#e67e22') : (e ? '#1b4f72' : '#78281f'); t.beginPath(); t.arc(cx + +!e, py + 36, 5, Math.PI, 0); t.fill(); },
+      assembler: (t, b, cx, cy, px, py, e) => { const a = b.active ? gTime * (e ? 9 : 6) : 0; drawGear(t, cx - 5, cy - 3, 7.5, 4.8, a, e ? '#5dade2' : '#d4ac0d'); drawGear(t, cx + 6, cy + 5, 5.5, 3.5, -a * 1.25 + 0.4, e ? '#2ecc71' : '#b9770e'); },
+      powerplant: (t, b, cx, cy, px, py, e, ic) => { const a = b.active || ic; box(t, px + 11, py + 24, 6, 7, a ? '#e67e22' : '#4a2318'); dot(t, px + 29, py + 22, 4, a ? '#5dade2' : '#1f3a52'); if (!ic) drawProg(t, px, py, b.timer / 2, '#3498db'); },
+      splitter: (t, b, cx, cy, px, py, e, ic, f) => {
+          const m = b.fMask || 0, si = m && !(m & (m - 1)) ? Math.log2(m) : -1;
+          dot(t, cx, cy, 4 + (b.pulse || 0) * 2.5, si >= 0 ? RES[RES_KEYS[si]].color : m ? '#f1c40f' : (f ? '#5dade2' : '#7f8c8d'), si ? 0 : '#7f8c8d');
+          (b.sides || defaultSplitSides(b.dir)).forEach((s, i) => { const d = DIRS[i]; drawArrows(t, [s === 1 ? [cx + d.dx * 11, cy + d.dy * 11, -d.dx * 4, -d.dy * 4] : [cx + d.dx * 17, cy + d.dy * 17, d.dx * 4, d.dy * 4]], s === 1 ? '#5dade2' : ['#e74c3c', 0, '#2ecc71', '#f1c40f'][s], s === 1 ? 2 : 2.2); });
+      },
+      hatch: (t, b, cx, cy, px, py, e, ic) => {
+          const g = b.pulse || 0, d = !ic && b.hatchMode === 'dispense';
+          dot(t, cx, cy, (d ? 5 : 4) + g * 3, d ? (g ? '#f8c471' : '#d35400') : (g ? '#58d68d' : '#1e8449'));
+          if (d) { if (RES[b.dispenseItem]) dot(t, cx, cy, 3.2, RES[b.dispenseItem].color); drawPort(t, cx, cy, b.dir, '#f39c12'); }
+          else drawArrows(t, [[cx, cy - 7, 0, 4], [cx, cy + 7, 0, -4], [cx - 7, cy, 4, 0], [cx + 7, cy, -4, 0]], g ? '#82e0aa' : '#2ecc71', 1.8);
+      }
+  };
+
+  function drawBld(t, b, px, py, alpha, isIcon) {
+      t.save(); t.globalAlpha = alpha;
+      const cx = px + 22, cy = py + 22, bt = baseType(b.type), isElec = getEra(b.type) === 'elec', hasFuel = isIcon || b.fuel > 0.0001, isMerger = bt === 'belt' && !isIcon && b.inMask;
+      renderSprite(t, isMerger ? 'merger' : b.type, px, py, getEra(b.type));
+
+      if (isMerger) {
+          drawArrows(t, DIRS.flatMap((d, s) => (b.inMask & (1 << s)) ? [[cx + d.dx * 11, cy + d.dy * 11, -d.dx * 4, -d.dy * 4]] : []), hasFuel ? '#5dade2' : '#7f8c8d', 2);
+          dot(t, cx, cy, 4 + (b.pulse || 0) * 2.5, hasFuel ? (isElec ? '#5dade2' : '#f39c12') : '#7f8c8d');
+          drawPort(t, cx, cy, b.dir, hasFuel ? '#2ecc71' : '#7f8c8d');
+      } else if (bt === 'belt' || bt === 'cross') {
+          const sh = isIcon ? BELT_STEP * 0.45 : hasFuel ? (isElec ? elecOff : animOff) : 0, aCol = hasFuel ? (isElec ? '#5dade2' : '#f39c12') : '#7f8c8d';
+          t.save(); t.translate(cx, cy); t.rotate((b.dir * Math.PI) / 2);
+          if (bt === 'belt') {
+              drawBeltRun(t, -18, -15, 36, 30, isElec ? '#2c3e50' : '#3f3833', 0, sh, aCol, 7, 2.5, 0);
+              t.fillStyle = isElec ? '#2471a3' : '#7f6024'; t.fillRect(-18, -15, 36, 2); t.fillRect(-18, 13, 36, 2);
+          } else {
+              drawBeltRun(t, -14, -20, 28, 40, isElec ? '#212f3d' : '#36302b', '#14171a', sh, aCol, 5, 1.8, 1);
+              drawArrows(t, [[0, -14, 0, 4.5], [0, 18, 0, 4.5]], '#e74c3c', 2.3);
+              drawBeltRun(t, -20, -14, 40, 28, isElec ? '#2e4053' : '#4a423b', isElec ? '#3498db' : '#a67c37', sh, aCol, 5, 2.2, 0);
+              drawArrows(t, [[-14, 0, 4.5, 0], [18, 0, 4.5, 0]], '#2ecc71', 2.4);
+          }
+          t.restore();
+      } else {
+          BLD_PAINTERS[bt]?.(t, b, cx, cy, px, py, isElec, isIcon, hasFuel);
+          if (['miner', 'furnace', 'assembler'].includes(bt)) {
+              const outRes = !isIcon && bt !== 'miner' ? getRecipe(b)?.out : null, out = isIcon ? 0 : bufSum(b.outInv);
+              if (outRes) { box(t, px + 4, py + 4, 15, 15, 'rgba(17,22,27,.88)', '#11161b', 1); t.save(); t.translate(px + 5.5, py + 5.5); t.scale(12 / TS, 12 / TS); renderSprite(t, outRes); t.restore(); }
+              drawPort(t, cx, cy, b.dir, out >= BUF_CAP ? '#e74c3c' : out > 1 ? '#f1c40f' : '#2ecc71');
+              if (!isIcon) drawProg(t, px, py, b.timer / (CAT_MAP[b.type].time || 1.5), isElec ? '#3498db' : '#2ecc71');
+          }
+      }
+      if (!isIcon && b.pulse > 0 && !isMerger && bt !== 'splitter' && (getEra(b.type) === 'steam' || bt === 'hatch')) box(t, px + 2, py + 2, 40, 40, 0, `rgba(243,156,18,${b.pulse})`, 2.5);
+      t.restore();
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+      const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+      tick(dt);
+      if ((inspT += dt) >= 0.2) { inspT = 0; if (state.sel) renderInspector(); }
+      draw(dt); requestAnimationFrame(loop);
+  }
+
+  new ResizeObserver(resizeCanvas).observe(container);
+  initUI(); resizeCanvas();
+  state.seed = Math.floor(Math.random() * 1e9); state.grid = genOres(state.seed);
+  state.bld = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  rebuildNets(); updateUI(); requestAnimationFrame(loop);
+</script>
+
+<script>
+  // === БЛОК 1: Слой данных и трассировка маршрута ===
+  window.INFRA_CFG = {
+      pipe: { era: 'steam', res: 'copperPlate', label: 'Pipe', col: '#e67e22', hi: '#f5b041' },
+      wire: { era: 'elec',  res: 'wire',        label: 'Wire', col: '#3498db', hi: '#5dade2' }
+  };
+  window.oppDir = d => (d + 2) % 4;
+  window.mkInfraGrid = () => Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => ({ pipe: 0, wire: 0 })));
+  
+  state.infra = mkInfraGrid();
+  state.linkFrom = null;
+  
+  function findInfraPath(x1, y1, x2, y2, kind) {
+      if (x1 === x2 && y1 === y2) return null;
+      const N = COLS * ROWS, start = y1 * COLS + x1, goal = y2 * COLS + x2;
+      const dist = new Int32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1);
+      const pq = [[0, start]];
+      dist[start] = 0;
+  
+      while (pq.length) {
+          pq.sort((a, b) => a[0] - b[0]);
+          const [d, u] = pq.shift();
+          if (d > dist[u]) continue;
+          if (u === goal) break;
+          const ux = u % COLS, uy = (u / COLS) | 0;
+  
+          for (let dir = 0; dir < 4; dir++) {
+              const vx = ux + DIRS[dir].dx, vy = uy + DIRS[dir].dy;
+              if (vx < 0 || vx >= COLS || vy < 0 || vy >= ROWS) continue;
+              const v = vy * COLS + vx, cell = state.infra[vy][vx];
+  
+              let stepCost = 100;
+              if (kind === 'pipe' && cell.pipe) stepCost = 1;
+              else if (kind === 'wire') {
+                  if (cell.wire & (1 << oppDir(dir))) stepCost = 1;
+                  else if (cell.wire) stepCost = 130;
+              }
+              if (d + stepCost < dist[v]) {
+                  dist[v] = d + stepCost; prev[v] = u; pq.push([dist[v], v]);
+              }
+          }
+      }
+      if (prev[goal] === -1) return null;
+      const path = [];
+      for (let cur = goal; cur !== -1; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
+      path.reverse();
+  
+      let cost = 0;
+      for (let i = 0; i < path.length; i++) {
+          const [px, py] = path[i], cell = state.infra[py][px];
+          if (kind === 'pipe') { if (!cell.pipe) cost++; }
+          else {
+              let need = 0;
+              if (i > 0) need |= 1 << dirFromVec(path[i - 1][0] - px, path[i - 1][1] - py);
+              if (i < path.length - 1) need |= 1 << dirFromVec(path[i + 1][0] - px, path[i + 1][1] - py);
+              if ((cell.wire & need) !== need) cost++;
+          }
+      }
+      return { path, cost };
+  }
+</script>
+<script>
+  // === БЛОК 2: Прокладка, демонтаж и пересчёт сетей ===
+  function buildInfraLink(x1, y1, x2, y2, kind) {
+      const cfg = INFRA_CFG[kind], res = findInfraPath(x1, y1, x2, y2, kind);
+      if (!res) return toast('No valid route!');
+      if (state.res[cfg.res] < res.cost) return toast(`Not enough: ${res.cost} ${RES[cfg.res].name}!`);
+      state.res[cfg.res] -= res.cost;
+  
+      for (let i = 0; i < res.path.length; i++) {
+          const [px, py] = res.path[i], cell = state.infra[py][px];
+          let mask = 0;
+          if (i > 0) mask |= 1 << dirFromVec(res.path[i - 1][0] - px, res.path[i - 1][1] - py);
+          if (i < res.path.length - 1) mask |= 1 << dirFromVec(res.path[i + 1][0] - px, res.path[i + 1][1] - py);
+          cell[kind] |= mask;
+      }
+      rebuildNets(); updateUI();
+      toast(`🔗 ${cfg.label} connected (-${res.cost} ${RES[cfg.res].name})`, 1);
+  }
+  
+  function removeInfraBranch(sx, sy, kind) {
+      const cfg = INFRA_CFG[kind], startCell = state.infra[sy]?.[sx];
+      if (!startCell?.[kind]) return 0;
+      let refunded = 0;
+      const popCount = m => [0, 1, 2, 3].filter(d => m & (1 << d)).length;
+  
+      for (let startDir = 0; startDir < 4; startDir++) {
+          if (!(startCell[kind] & (1 << startDir))) continue;
+          startCell[kind] &= ~(1 << startDir);
+          let cx = sx + DIRS[startDir].dx, cy = sy + DIRS[startDir].dy, fromDir = oppDir(startDir);
+  
+          while (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) {
+              const cell = state.infra[cy][cx];
+              const wasActive = cell[kind] > 0;
+              cell[kind] &= ~(1 << fromDir);
+              if (wasActive && !cell[kind]) refunded++;
+  
+              const b = state.bld[cy][cx], bEra = getEra(b?.type);
+              if ((b && bEra === cfg.era) || popCount(cell[kind]) !== 1) break;
+  
+              const nextDir = [0, 1, 2, 3].find(d => cell[kind] & (1 << d));
+              if (nextDir === undefined) break;
+              cell[kind] &= ~(1 << nextDir);
+              if (!cell[kind]) refunded++;
+              cx += DIRS[nextDir].dx; cy += DIRS[nextDir].dy; fromDir = oppDir(nextDir);
+          }
+          if (!startCell[kind]) refunded++;
+      }
+      if (refunded > 0) {
+          state.res[cfg.res] += refunded;
+          rebuildNets(); updateUI();
+          toast(`✂️ Removed (+${refunded} ${RES[cfg.res].name})`, 1);
+      }
+      return refunded;
+  }
+  
+  rebuildNets = function () {
+      syncBeltLinks();
+      eachBld(b => b.netId = -1);
+      const nets = [], visPipe = new Uint8Array(COLS * ROWS), visWire = new Uint8Array(COLS * ROWS);
+  
+      eachBld((b, x, y) => {
+          const era = getEra(b.type);
+          if (!era || b.netId !== -1) return;
+          const id = nets.length, members = [], q = [[x, y, 'bld']];
+          b.netId = id;
+          let tot = 0;
+  
+          while (q.length) {
+              const [cx, cy, mode] = q.shift(), idx = cy * COLS + cx;
+              if (mode === 'bld') {
+                  const cb = state.bld[cy][cx];
+                  members.push({ x: cx, y: cy, b: cb }); tot += cb.fuel || 0;
+                  for (let d = 0; d < 4; d++) {
+                      const [nx, ny] = step(cx, cy, d), nb = state.bld[ny]?.[nx];
+                      if (nb && nb.netId === -1 && getEra(nb.type) === era) { nb.netId = id; q.push([nx, ny, 'bld']); }
+                  }
+                  if (era === 'steam' && state.infra[cy][cx].pipe && !visPipe[idx]) { visPipe[idx] = 1; q.push([cx, cy, 'pipe']); }
+                  if (era === 'elec'  && state.infra[cy][cx].wire && !visWire[idx]) { visWire[idx] = 1; q.push([cx, cy, 'wire']); }
+              } else if (mode === 'pipe') {
+                  const nb = state.bld[cy][cx];
+                  if (nb && nb.netId === -1 && getEra(nb.type) === 'steam') { nb.netId = id; q.push([cx, cy, 'bld']); }
+                  for (let d = 0; d < 4; d++) {
+                      const [nx, ny] = step(cx, cy, d), nIdx = ny * COLS + nx;
+                      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visPipe[nIdx] && state.infra[ny][nx].pipe) {
+                          visPipe[nIdx] = 1; q.push([nx, ny, 'pipe']);
+                      }
+                  }
+              } else if (mode === 'wire') {
+                  const nb = state.bld[cy][cx], mask = state.infra[cy][cx].wire;
+                  if (nb && nb.netId === -1 && getEra(nb.type) === 'elec') { nb.netId = id; q.push([cx, cy, 'bld']); }
+                  for (let d = 0; d < 4; d++) {
+                      if (!(mask & (1 << d))) continue;
+                      const [nx, ny] = step(cx, cy, d), nIdx = ny * COLS + nx;
+                      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && !visWire[nIdx] && (state.infra[ny][nx].wire & (1 << oppDir(d)))) {
+                          visWire[nIdx] = 1; q.push([nx, ny, 'wire']);
+                      }
+                  }
+              }
+          }
+          const cap = members.length * (era === 'steam' ? STEAM_CAP : ELEC_CAP), fuel = Math.min(cap, tot);
+          members.forEach(m => m.b.fuel = fuel / members.length);
+          nets.push({ id, era, members, fuel, cap, bal: calcNetBalance(era, members) });
+      });
+      state.nets = nets;
+  };
+</script>
+<script>
+  // === БЛОК 3: Кнопки в инспекторе и взаимодействие с картой ===
+  (() => {
+      INSP_ACTS.startLink = (b, kind, { x, y }) => {
+          if (!b || getEra(b.type) !== INFRA_CFG[kind]?.era) return;
+          state.linkFrom = state.linkFrom ? null : { x, y, kind };
+          if (state.linkFrom && state.tool === 'pan') {
+              state.tool = 'wrench';
+              document.querySelectorAll('.tool-btn, .side-btn').forEach(el => {
+                  if (el.dataset.tool) el.classList.toggle('active', el.dataset.tool === 'wrench');
+              });
+              container.style.cursor = 'crosshair';
+          }
+      };
+      INSP_ACTS.unlink = (b, kind, { x, y }) => b && removeInfraBranch(x, y, kind);
+  
+      // Перехватываем клик по карте в режиме выбора второй точки (работает даже при tool === 'pan')
+      canvas.addEventListener('pointerdown', e => {
+          if (!state.linkFrom || e.button !== 0 || spaceDown) return;
+          const { x: tx, y: ty } = toTile(e.clientX, e.clientY);
+          const { x: x1, y: y1, kind } = state.linkFrom, tb = state.bld[ty]?.[tx];
+          e.stopImmediatePropagation();
+          e.preventDefault();
+  
+          if (tb && getEra(tb.type) === INFRA_CFG[kind].era && (tx !== x1 || ty !== y1)) {
+              buildInfraLink(x1, y1, tx, ty, kind);
+              state.linkFrom = null;
+              renderInspector();
+          } else if (tx === x1 && ty === y1) {
+              state.linkFrom = null;
+              renderInspector();
+          } else {
+              toast(`Select a ${INFRA_CFG[kind].era} building to connect!`);
+          }
+      }, true);
+  
+      const origRenderInspector = renderInspector;
+      renderInspector = function () {
+          origRenderInspector();
+          if (!state.sel) return;
+          const { x, y } = state.sel, b = state.bld[y]?.[x], era = getEra(b?.type);
+          if (!b || !era) return;
+          const kind = era === 'steam' ? 'pipe' : 'wire', cfg = INFRA_CFG[kind];
+          const linked = state.linkFrom?.x === x && state.linkFrom?.y === y && state.linkFrom?.kind === kind;
+          const hasInfra = state.infra[y][x][kind] > 0;
+          const ctrl = $('insp-ctrl');
+  
+          const extra = `<div class="flex gap-1.5 border-t border-white/10 pt-1.5 mt-0.5">
+              <button class="ui-btn ${linked ? 'orange' : 'blue'} flex-1 py-1.5 px-2 text-[11px] inline-flex items-center justify-center gap-1" data-act="startLink" data-arg="${kind}">
+                  ${linked ? '❌ Cancel link' : `🔗 Connect ${cfg.label} (${badgeHTML(cfg.res, 12)}1)`}
+              </button>
+              ${hasInfra ? `<button class="ui-btn red py-1.5 px-2 text-[11px]" data-act="unlink" data-arg="${kind}" title="Remove connected branch">✂️</button>` : ''}
+          </div>`;
+  
+          if (ctrl.dataset.infraKey !== `${x},${y},${linked},${hasInfra}`) {
+              ctrl.dataset.infraKey = `${x},${y},${linked},${hasInfra}`;
+              ctrl.querySelector('.infra-ctrl-wrap')?.remove();
+              ctrl.insertAdjacentHTML('beforeend', `<div class="infra-ctrl-wrap">${extra}</div>`);
+              fillIcons(ctrl);
+          }
+      };
+  
+      const origCloseInspector = closeInspector;
+      closeInspector = function () { state.linkFrom = null; origCloseInspector(); };
+  
+      const origDemolish = demolishTile;
+      demolishTile = function (tx, ty) {
+          if (state.bld[ty]?.[tx]) { removeInfraBranch(tx, ty, 'pipe'); removeInfraBranch(tx, ty, 'wire'); }
+          origDemolish(tx, ty);
+      };
+  })();
+</script>
+<script>
+  // === БЛОК 4: Отрисовка слоя инфраструктуры и сериализация в Save/Load ===
+  (() => {
+      function drawInfraLayer(overlay) {
+          const hw = (canvas.width / 2) / cam.zoom, hh = (canvas.height / 2) / cam.zoom;
+          const c0 = Math.max(0, Math.floor((cam.x - hw) / TS)), c1 = Math.min(COLS - 1, Math.ceil((cam.x + hw) / TS));
+          const r0 = Math.max(0, Math.floor((cam.y - hh) / TS)), r1 = Math.min(ROWS - 1, Math.ceil((cam.y + hh) / TS));
+  
+          ctx.save();
+          ctx.translate(canvas.width / 2, canvas.height / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y);
+          if (overlay) { ctx.setLineDash([5, 5]); ctx.lineDashOffset = -gTime * 18; }
+  
+          for (const kind of ['pipe', 'wire']) {
+              const cfg = INFRA_CFG[kind];
+              ctx.strokeStyle = overlay ? cfg.hi : cfg.col;
+              ctx.lineWidth = kind === 'pipe' ? (overlay ? 3 : 6) : (overlay ? 2.5 : 3);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+  
+              for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
+                  const mask = state.infra[y][x][kind];
+                  if (!mask) continue;
+                  const cx = (x + 0.5) * TS, cy = (y + 0.5) * TS, off = kind === 'pipe' ? -4 : 4;
+                  for (let d = 0; d < 4; d++) {
+                      if (mask & (1 << d)) {
+                          ctx.moveTo(cx + off, cy + off);
+                          ctx.lineTo(cx + off + DIRS[d].dx * (TS * 0.5), cy + off + DIRS[d].dy * (TS * 0.5));
+                      }
+                  }
+              }
+              ctx.stroke();
+          }
+  
+          if (overlay && state.linkFrom) {
+              const { x: x1, y: y1, kind } = state.linkFrom, { x: hx, y: hy } = state.hover;
+              const prev = hx >= 0 && hx < COLS && hy >= 0 && hy < ROWS ? findInfraPath(x1, y1, hx, hy, kind) : null;
+              if (prev?.path.length) {
+                  const cfg = INFRA_CFG[kind], ok = state.res[cfg.res] >= prev.cost;
+                  ctx.strokeStyle = ok ? '#2ecc71' : '#e74c3c'; ctx.lineWidth = 3.5;
+                  ctx.beginPath();
+                  prev.path.forEach(([px, py], i) => {
+                      const cx = (px + 0.5) * TS, cy = (py + 0.5) * TS;
+                      i ? ctx.lineTo(cx, cy) : ctx.moveTo(cx, cy);
+                  });
+                  ctx.stroke();
+  
+                  const lx = (hx + 0.5) * TS, ly = hy * TS - 10;
+                  ctx.setLineDash([]);
+                  ctx.fillStyle = 'rgba(20,24,28,.88)'; ctx.fillRect(lx - 42, ly - 12, 84, 18);
+                  ctx.fillStyle = ok ? '#2ecc71' : '#ff6b6b'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+                  ctx.fillText(`${prev.cost} ${cfg.label} (${state.res[cfg.res]})`, lx, ly + 1);
+              }
+          }
+          ctx.restore();
+      }
+  
+      const origDraw = draw;
+      draw = function (dt) {
+          let drawnUnder = false;
+          const origStrokeRect = ctx.strokeRect.bind(ctx);
+          ctx.strokeRect = function (x, y, w, h) {
+              origStrokeRect(x, y, w, h);
+              if (!drawnUnder && w === COLS * TS && h === ROWS * TS) {
+                  drawnUnder = true;
+                  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+                  drawInfraLayer(false);
+                  ctx.restore();
+              }
+          };
+          origDraw(dt);
+          ctx.strokeRect = origStrokeRect;
+          if (state.sel || state.tool === 'wrench' || state.linkFrom) drawInfraLayer(true);
+      };
+  
+      const origEncodeSave = encodeSave;
+      encodeSave = async function () {
+          const raw = atob(await origEncodeSave());
+          const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+          const data = JSON.parse(new TextDecoder().decode(await pipeBytes(bytes, new DecompressionStream('deflate-raw'))));
+          const infra = [];
+          for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+              const { pipe, wire } = state.infra[y][x];
+              if (pipe || wire) infra.push([x, y, pipe, wire]);
+          }
+          if (infra.length) data.n = infra;
+          const comp = await pipeBytes(new TextEncoder().encode(JSON.stringify(data)), new CompressionStream('deflate-raw'));
+          return btoa(Array.from(comp, c => String.fromCharCode(c)).join(''));
+      };
+  
+      const origDecodeSave = decodeSave;
+      decodeSave = async function (str) {
+          await origDecodeSave(str);
+          state.infra = mkInfraGrid();
+          const bytes = Uint8Array.from(atob(str.trim()), c => c.charCodeAt(0));
+          const data = JSON.parse(new TextDecoder().decode(await pipeBytes(bytes, new DecompressionStream('deflate-raw'))));
+          if (Array.isArray(data.n)) {
+              for (const [x, y, pipe, wire] of data.n) {
+                  if (x >= 0 && x < COLS && y >= 0 && y < ROWS) state.infra[y][x] = { pipe: pipe || 0, wire: wire || 0 };
+              }
+              rebuildNets();
+          }
+      };
+  })();
+</script>
+
+<script>
+  // === ЗВУК БЛОК 1: Синтезатор Web Audio API и кнопка Mute ===
+  (() => {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+  
+      let ctx = null, noiseBuf = null, muted = false;
+      window._sfxAmbientCount = 0;
+  
+      function ensureAudio() {
+          if (muted) return null;
+          if (!ctx) {
+              ctx = new AudioCtx();
+              noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+              const d = noiseBuf.getChannelData(0);
+              for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          }
+          if (ctx.state === 'suspended') ctx.resume();
+          return ctx;
+      }
+  
+      function tone(type, f1, f2, dur, vol = 0.12, delay = 0) {
+          const ac = ensureAudio();
+          if (!ac) return;
+          const t0 = ac.currentTime + delay, osc = ac.createOscillator(), g = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f1, t0);
+          if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.012, dur * 0.25));
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(g).connect(ac.destination);
+          osc.start(t0); osc.stop(t0 + dur + 0.02);
+      }
+  
+      function noise(fType, freq, q, dur, vol = 0.12, delay = 0, ambient = false) {
+          const ac = ensureAudio();
+          if (!ac || !noiseBuf) return;
+          if (ambient) { if (window._sfxAmbientCount >= 3) return; window._sfxAmbientCount++; }
+          const t0 = ac.currentTime + delay, src = ac.createBufferSource();
+          src.buffer = noiseBuf;
+          const flt = ac.createBiquadFilter(), g = ac.createGain();
+          flt.type = fType; flt.frequency.setValueAtTime(freq, t0); flt.Q.setValueAtTime(q, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.02, dur * 0.2));
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(flt).connect(g).connect(ac.destination);
+          src.start(t0); src.stop(t0 + dur + 0.02);
+          if (ambient) src.onended = () => { window._sfxAmbientCount = Math.max(0, window._sfxAmbientCount - 1); };
+      }
+  
+      const rnd = () => 1 + (Math.random() * 2 - 1) * 0.08;
+  
+      window.SFX = {
+          noise,
+          get muted() { return muted; },
+          toggle() {
+              muted = !muted;
+              const btn = document.getElementById('side-mute-btn');
+              if (btn) btn.querySelector('.mute-ico').textContent = muted ? '🔇' : '🔊';
+              if (!muted) this.play('click');
+          },
+          play(name, v = 1) {
+              if (muted) return;
+              const p = rnd();
+              const map = {
+                  click:    () => tone('sine', 680 * p, 480 * p, 0.035, 0.07 * v),
+                  build:    () => { tone('triangle', 150 * p, 65, 0.08, 0.16 * v); tone('sine', 420 * p, 520 * p, 0.05, 0.08 * v, 0.015); },
+                  demolish: () => { tone('sawtooth', 180 * p, 52, 0.11, 0.13 * v); noise('lowpass', 500, 1, 0.09, 0.09 * v); },
+  mine: () => { 
+      noise('bandpass', 1400 * p, 2.5, 0.07, 0.14 * v); 
+      tone('triangle', 310 * p, 120, 0.08, 0.12 * v); 
+  },
+  
+                  steam:    () => { noise('bandpass', 1800 * p, 1.8, 0.22, 0.14 * v); tone('sine', 220, 320, 0.14, 0.05 * v); },
+                  load:     () => { noise('bandpass', 900 * p, 2, 0.09, 0.11 * v); tone('sine', 340 * p, 440 * p, 0.06, 0.07 * v); },
+                  collect:  () => { tone('sine', 520 * p, 660 * p, 0.06, 0.09 * v); tone('sine', 660 * p, 880 * p, 0.08, 0.09 * v, 0.055); },
+                  copy:     () => tone('sine', 580, 780, 0.05, 0.08 * v),
+                  paste:    () => { tone('sine', 460, 690, 0.06, 0.09 * v); tone('triangle', 220, 140, 0.05, 0.07 * v); },
+                  error:    () => { tone('sawtooth', 155, 130, 0.08, 0.09 * v); tone('sawtooth', 125, 95, 0.11, 0.09 * v, 0.09); },
+                  rocket:   () => { noise('lowpass', 320, 1.2, 2.4, 0.24 * v); noise('bandpass', 750, 1.5, 2.1, 0.14 * v, 0.3); tone('sawtooth', 55, 95, 2.2, 0.15 * v); }
+              };
+              map[name]?.();
+          }
+      };
+  
+      const sb = document.getElementById('side-bar');
+      if (sb) {
+          const b = document.createElement('button');
+          b.id = 'side-mute-btn'; b.className = 'side-btn'; b.title = 'Toggle Sound (N)';
+          b.innerHTML = '<span class="mute-ico">🔊</span><span class="absolute bottom-0.5 right-[3px] text-[8px] text-[#95a5a6] leading-none">N</span>';
+          b.onclick = () => SFX.toggle();
+          sb.appendChild(b);
+      }
+      window.addEventListener('keydown', e => {
+          if (document.getElementById('save-modal')?.classList.contains('hidden') && e.code === 'KeyN') SFX.toggle();
+      });
+  })();
+</script>
+
+<script>
+  // === ЗВУК БЛОК 2: Прямая привязка к функциям игры (без window.) ===
+  (() => {
+      if (!window.SFX) return;
+  
+      // 1. Кнопки инспектора (INSP_ACTS объявлен через const, поэтому обращаемся напрямую!)
+      if (typeof INSP_ACTS !== 'undefined') {
+          ['hatchMode', 'dispenseItem', 'splitSide', 'splitFilter', 'autoLaunch'].forEach(k => {
+              const orig = INSP_ACTS[k];
+              if (orig) INSP_ACTS[k] = function (...a) { orig.apply(this, a); SFX.play('click'); };
+          });
+  
+          const origMine = INSP_ACTS.mine;
+          if (origMine) INSP_ACTS.mine = function (...a) { origMine.apply(this, a); SFX.play('mine'); };
+  
+          const origRefuel = INSP_ACTS.refuel;
+          INSP_ACTS.refuel = function (...a) {
+              const c = state.res.coal; origRefuel.apply(this, a);
+              if (state.res.coal < c) SFX.play('steam');
+          };
+  
+          const origLoad = INSP_ACTS.load;
+          INSP_ACTS.load = function (...a) {
+              const s = Object.values(state.res).reduce((x, y) => x + y, 0); origLoad.apply(this, a);
+              if (Object.values(state.res).reduce((x, y) => x + y, 0) < s) SFX.play('load');
+          };
+  
+          const origCollect = INSP_ACTS.collect;
+          INSP_ACTS.collect = function (...a) {
+              const s = Object.values(state.res).reduce((x, y) => x + y, 0); origCollect.apply(this, a);
+              if (Object.values(state.res).reduce((x, y) => x + y, 0) > s) SFX.play('collect');
+          };
+      }
+  
+      // 2. Глобальные функции (переопределяем напрямую, т.к. function в глобальном скоупе)
+      const origSetEra = setEra;
+      setEra = function (...a) { origSetEra.apply(this, a); SFX.play('click'); };
+  
+      const origSelectTool = selectTool;
+      selectTool = function (...a) { origSelectTool.apply(this, a); SFX.play('click'); };
+  
+      const origRotateDir = rotateDir;
+      rotateDir = function (...a) { origRotateDir.apply(this, a); SFX.play('click'); };
+  
+      const origSetRecipe = setRecipe;
+      setRecipe = function (...a) { origSetRecipe.apply(this, a); SFX.play('click'); };
+  
+      const origCopy = copyBldCfg;
+      copyBldCfg = function (...a) { const ok = origCopy.apply(this, a); if (ok) SFX.play('copy'); return ok; };
+  
+      const origPaste = pasteBldCfg;
+      pasteBldCfg = function (...a) { const ok = origPaste.apply(this, a); if (ok) SFX.play('paste'); return ok; };
+  
+      const origRocket = fireRocket;
+      fireRocket = function (...a) { const ok = origRocket.apply(this, a); if (ok) SFX.play('rocket'); return ok; };
+  
+      const origTile = tileAction;
+      tileAction = function (tx, ty, r = false, s = false) {
+          const had = !!state.bld[ty]?.[tx];
+          origTile(tx, ty, r, s);
+          if (!had && state.bld[ty]?.[tx]) SFX.play('build');
+      };
+  
+      const origDemolish = demolishTile;
+      demolishTile = function (tx, ty) {
+          const had = !!state.bld[ty]?.[tx];
+          origDemolish(tx, ty);
+          if (had && !state.bld[ty]?.[tx]) SFX.play('demolish');
+      };
+  
+      const origToast = toast;
+      toast = function (msg, ok = false) { origToast(msg, ok); if (!ok) SFX.play('error'); };
+  
+      if (typeof buildInfraLink === 'function') {
+          const origLink = buildInfraLink;
+          buildInfraLink = function (...a) { origLink.apply(this, a); SFX.play('build'); };
+          const origUnlink = removeInfraBranch;
+          removeInfraBranch = function (...a) { const n = origUnlink.apply(this, a); if (n > 0) SFX.play('demolish'); return n; };
+      }
+  
+      // 3. Фоновый звук работающих станков
+      let ambT = 0;
+      const origTick = tick;
+      tick = function (dt) {
+          origTick(dt);
+          if (SFX.muted || (ambT += dt) < 0.28 || cam.zoom < 0.45) return;
+          ambT = 0;
+          const rx = Math.max(1, Math.floor(cam.x / TS + (Math.random() * 16 - 8)));
+          const ry = Math.max(1, Math.floor(cam.y / TS + (Math.random() * 12 - 6)));
+          const b = state.bld[ry]?.[rx];
+          if (!b?.active) return;
+  
+          const dist = Math.hypot((rx + 0.5) * TS - cam.x, (ry + 0.5) * TS - cam.y);
+          const maxDist = Math.max(canvas.width, canvas.height) / (2 * cam.zoom);
+          if (dist > maxDist) return;
+  
+          const vol = Math.max(0.01, (1 - dist / maxDist) * 0.045 * Math.min(1, cam.zoom));
+          const era = getEra(b.type);
+          if (era === 'steam') SFX.noise('bandpass', 1100 + Math.random() * 400, 2, 0.14, vol, 0, true);
+          else if (era === 'elec') SFX.noise('bandpass', 2400 + Math.random() * 600, 4, 0.08, vol * 0.8, 0, true);
+      };
+  })();
+</script>
+
+<script>
+  // === ВИКИ БЛОК 1: Данные и генератор контента вкладок ===
+  window._buildWikiTab = function (tab) {
+      const card = (ico, title, sub, right = '') => `
+          <div class="flex items-center justify-between gap-2 bg-[#1c1f23] border border-white/10 rounded-lg p-2">
+              <div class="flex items-center gap-2 min-w-0">
+                  <div class="px-1.5 h-8 rounded bg-black/40 border border-white/10 flex items-center justify-center gap-1 shrink-0">${ico}</div>
+                  <div class="min-w-0">
+                      <div class="font-bold text-xs text-[#ecf0f1] truncate">${title}</div>
+                      <div class="text-[11px] text-[#95a5a6] leading-snug">${sub}</div>
+                  </div>
+              </div>
+              ${right ? `<div class="shrink-0 text-right text-[11px] flex flex-col gap-0.5">${right}</div>` : ''}
+          </div>`;
+  
+      const fmtCost = cost => Object.entries(cost).map(([k, q]) =>
+          `<span class="inline-flex items-center gap-0.5 font-bold text-[#ecf0f1]">${badgeHTML(k, 11)}${q}</span>`).join(' ');
+  
+      if (tab === 'guide') {
+          return `<div class="flex flex-col gap-2 text-xs text-[#bdc3c7] leading-relaxed">
+              <div class="bg-[#1c1f23] border-l-4 border-[#f1c40f] rounded-r-lg p-2.5">
+                  <div class="font-bold text-[#f7dc6f] mb-1">1. 🔧 Manual Era</div>
+                  <div>Select <b>Wrench [E]</b>, click any ore/coal deposit and press <b>Mine (+1)</b>. Build a <b>Steam Furnace [5]</b>, load ore + coal (<b>Refuel</b>) and smelt plates.</div>
+              </div>
+              <div class="bg-[#1c1f23] border-l-4 border-[#e67e22] rounded-r-lg p-2.5">
+                  <div class="font-bold text-[#f5b041] mb-1">2. 💨 Steam Era</div>
+                  <div>A <b>Steam Miner [4]</b> on <b>Coal</b> auto-refuels its connected steam network up to 50%. Use <b>Belts [2]</b>, <b>Crossings [3]</b>, <b>Hatches [1]</b> (Output costs ${HATCH_COST} coal/item) and underground <b>Pipes</b>.</div>
+              </div>
+              <div class="bg-[#1c1f23] border-l-4 border-[#3498db] rounded-r-lg p-2.5">
+                  <div class="font-bold text-[#5dade2] mb-1">3. ⚡ Electric Era</div>
+                  <div><b>Power Plant [7]</b> burns 1 Coal ➔ ${GEN_COAL} kJ. Electric machines and belts run <b>2.5× faster</b>. Use <b>Splitters [8]</b> for filtering and <b>Wires</b> in the Inspector to link grids.</div>
+              </div>
+              <div class="bg-[#1c1f23] border-l-4 border-[#2ecc71] rounded-r-lg p-2.5">
+                  <div class="font-bold text-[#2ecc71] mb-1">4. 🚀 Victory: Rocket Launch</div>
+                  <div>Supply <b>Rocket Silo [9]</b> with ${fmtCost(ROCKET_REQ)} and at least <b>${ROCKET_ENERGY} kJ</b> grid capacity (${Math.ceil(ROCKET_ENERGY / ELEC_CAP)} electric buildings), then press <b>Launch</b>!</div>
+              </div>
+          </div>`;
+      }
+  
+      if (tab === 'blds') {
+          const notes = {
+              hatch: 'Input sends items to storage for free. Output dispenses chosen item for 12 coal.',
+              belt: 'Moves items forward. 2+ merging belts form an instant Merger. Electric is 2.5× faster.',
+              cross: 'Carries two perpendicular item streams over/under each other without mixing.',
+              miner: 'Must be placed on ore/coal. Steam coal miners auto-fuel their own steam network.',
+              furnace: 'Smelts Iron or Copper Ore into plates. Supports Auto or locked recipes.',
+              assembler: 'Crafts Gears, Copper Wires, and Electronic Circuits from plates.',
+              powerplant: 'Burns 1 Coal every 2s to generate 20 kJ for the connected electric grid.',
+              splitter: 'Routes items across 4 configurable sides (In / Overflow / Allow / Block) with filters.',
+              silo: 'Assembles and launches rockets into orbit. Requires 500 kJ impulse per launch.'
+          };
+          const groups = new Map();
+          CATALOG.filter(c => c.cost).forEach(c => {
+              const bt = baseType(c.id);
+              if (!groups.has(bt)) groups.set(bt, []);
+              groups.get(bt).push(c);
+          });
+          return `<div class="flex flex-col gap-1.5">` + [...groups.entries()].map(([bt, items]) => {
+              const pair = items.length > 1, title = pair ? items[0].name.replace(/^Steam\s+/, '') : items[0].name;
+              const right = items.map(c => {
+                  const era = getEra(c.id), tag = pair ? (era === 'elec' ? '⚡ ' : '💨 ') : '', u = era === 'elec' ? 'kJ' : 'coal';
+                  return `<div>${tag}${fmtCost(c.cost)}<span class="text-[10px] text-[#95a5a6]">${c.time ? ` · ${c.time}s` : ''}${c.fuel ? ` (${c.fuel}${u})` : ''}</span></div>`;
+              }).join('');
+              return card(items.map(c => badgeHTML(c.id, 22)).join(''), `${title} <span class="text-[10px] text-[#95a5a6]">[${items[0].hk}]</span>`, notes[bt] || '', right);
+          }).join('') + `</div>`;
+      }
+  
+      if (tab === 'recipes') {
+          const rows = [];
+          Object.entries(RECIPES).forEach(([m, list]) => Object.values(list).filter(r => !r.anyOf).forEach(r => {
+              const inp = Object.entries(r.in).map(([k, q]) => `<span class="inline-flex items-center gap-0.5 font-bold text-[#ecf0f1]">${badgeHTML(k, 13)}${q}</span>`).join('+');
+              rows.push(card(badgeHTML(r.out, 22), RES[r.out].name, `Crafted in <b>${m === 'furnace' ? 'Furnace' : 'Assembler'}</b>`, `<div>${inp} ➔ <span class="font-bold text-[#2ecc71]">${badgeHTML(r.out, 13)}${r.qty}</span></div>`));
+          }));
+          rows.push(card(badgeHTML('silo', 22), 'Orbital Rocket', `Launched from <b>Rocket Silo</b> (${ROCKET_ENERGY} kJ)`, `<div>${fmtCost(ROCKET_REQ)}</div>`));
+          return `<div class="flex flex-col gap-1.5">${rows.join('')}</div>`;
+      }
+  
+      const keys = [['H', 'Open / Close Wiki'], ['Q', 'Cycle Era'], ['E', 'Wrench / Inspector'], ['C', 'Copy / Paste Settings'], ['R', 'Rotate'], ['M / Space', 'Pan Camera'], ['X / RMB', 'Demolish (100% Refund)'], ['P', 'Save & Load'], ['N', 'Mute Sound'], ['1 – 9', 'Build Slots']];
+      return `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">` + keys.map(([k, d]) =>
+          `<div class="flex items-center justify-between gap-2 bg-[#1c1f23] border border-white/10 rounded-lg px-2.5 py-2 text-xs">
+              <span class="text-[#bdc3c7]">${d}</span>
+              <kbd class="bg-[#2b2e33] border border-[#4a4f57] rounded px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#f1c40f] shrink-0">${k}</kbd>
+          </div>`).join('') + `</div>`;
+  };
+</script>
+
+<script>
+  // === ВИКИ БЛОК 2: Окно, кнопка на панели и клавиша H ===
+  (() => {
+      const TABS = [['guide', '🚀 Guide'], ['blds', '🏭 Buildings'], ['recipes', '⚙️ Recipes'], ['controls', '⌨️ Controls']];
+      let curTab = 'guide';
+  
+      function renderWiki(tab = curTab) {
+          curTab = tab;
+          document.querySelectorAll('#wiki-modal [data-wtab]').forEach(b => b.classList.toggle('active', b.dataset.wtab === tab));
+          const body = document.getElementById('wiki-body');
+          if (body && window._buildWikiTab) { body.innerHTML = window._buildWikiTab(tab); fillIcons(body); body.scrollTop = 0; }
+      }
+  
+      window.toggleWiki = function (force) {
+          const m = document.getElementById('wiki-modal');
+          if (!m) return;
+          const open = typeof force === 'boolean' ? force : m.classList.contains('hidden');
+          showEl(m, open);
+          if (open) renderWiki(curTab);
+          if (window.SFX) SFX.play('click');
+      };
+  
+      const modals = document.getElementById('modals');
+      if (modals) {
+          const tabsHTML = TABS.map(([id, lbl]) => `<button data-wtab="${id}" class="ui-btn recipe-opt flex-1 py-1.5 px-2 text-xs">${lbl}</button>`).join('');
+          modals.insertAdjacentHTML('beforeend', mkModal('wiki-modal', '📖 Factory Game Wiki', 'max-w-[580px] max-h-[85dvh]',
+              `<div class="p-3 pb-0 flex gap-1.5 shrink-0">${tabsHTML}</div><div id="wiki-body" class="p-3 overflow-y-auto flex-1"></div>`
+          ));
+          const wm = document.getElementById('wiki-modal');
+          wm.querySelector('.ui-btn[onclick]').setAttribute('onclick', 'toggleWiki(false)');
+          wm.setAttribute('onclick', 'if(event.target===this)toggleWiki(false)');
+          wm.querySelectorAll('[data-wtab]').forEach(b => b.onclick = () => { renderWiki(b.dataset.wtab); if (window.SFX) SFX.play('click'); });
+      }
+  
+      const sb = document.getElementById('side-bar');
+      if (sb) {
+          const btn = document.createElement('button');
+          btn.className = 'side-btn !border-[#3498db] text-[#5dade2]';
+          btn.title = 'Wiki & Guide (H)';
+          btn.innerHTML = '📖<span class="absolute bottom-0.5 right-[3px] text-[8px] text-[#95a5a6] leading-none">H</span>';
+          btn.onclick = () => toggleWiki();
+          sb.appendChild(btn);
+      }
+  
+      window.addEventListener('keydown', e => {
+          if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+          const wm = document.getElementById('wiki-modal');
+          if (!wm) return;
+          if (!wm.classList.contains('hidden') && e.key === 'Escape') { e.stopImmediatePropagation(); toggleWiki(false); return; }
+          if (!e.ctrlKey && !e.metaKey && e.code === 'KeyH') { e.preventDefault(); toggleWiki(); }
+      }, true);
+  })();
+</script>
+
+<script>
+  // === ЯЗЫК БЛОК 1: Словарь RU и функция перевода ===
+  window.I18N = {
+      lang: localStorage.getItem('mf_lang') || 'en',
+      exact: {
+          // Вкладки эпох и нижняя панель
+          '🔧 Manual': '🔧 Ручной', '💨 Steam': '💨 Пар', '⚡ Electric': '⚡ Электричество',
+          'Mine / Edit': 'Добыча / Инфо',
+          // Направления и жилы
+          'Right ➔': 'Вправо ➔', 'Down ⬇': 'Вниз ⬇', 'Left ⬅': 'Влево ⬅', 'Up ⬆': 'Вверх ⬆',
+          'Iron Ore Deposit': 'Залежи железной руды', 'Copper Ore Deposit': 'Залежи медной руды', 'Coal Deposit': 'Залежи угля',
+          // Рецепты
+          'Auto': 'Авто', 'Iron': 'Железо', 'Copper': 'Медь', 'Circuit': 'Микросхема', 'Gear': 'Шестерня', 'Wire': 'Провод',
+          // Инспектор
+          'Mining:': 'Добыча:', 'Wrench [E] or Miner [4]': 'Ключ [E] или Бур [4]',
+          'Input:': 'Вход:', 'Output:': 'Выход:', 'Formula:': 'Формула:',
+          'Smelting recipe:': 'Рецепт плавки:', 'Assembly recipe:': 'Рецепт сборки:',
+          'Hatch mode:': 'Режим люка:', '📥 Input': '📥 Вход', '📤 Output': '📤 Выход',
+          'To storage:': 'На склад:', 'Free (all 4 sides)': 'Бесплатно (со всех 4 сторон)',
+          'Node mode:': 'Режим узла:', 'Throughput:': 'Пропускная спос.:',
+          'Rocket assembly:': 'Сборка ракеты:', 'Launch impulse:': 'Импульс запуска:',
+          '🔄 Auto-launch: ON': '🔄 Автозапуск: ВКЛ', '⏸ Auto-launch: OFF': '⏸ Автозапуск: ВЫКЛ', '🚀 Launch': '🚀 Запуск',
+          '💨 Refuel (+1 Coal)': '💨 Заправить (+1 Уголь)', 'Net rate:': 'Баланс сети:',
+          'Connect a ⚡ Power Plant [7] to this grid': 'Подключите ⚡ Электростанцию [7] к этой сети',
+          'All items': 'Все предметы', '(needs ⭐/🚫)': '(нужен ⭐/🚫)', '⚡ Node': '⚡ Узел',
+          '🚫 Out': '🚫 Вых', '📥 In': '📥 Вх', '📤 Out': '📤 Вых', '⭐ Out': '⭐ Вых',
+          'Sides (📥 In ➔ 📤 Overflow ➔ ⭐ Allow ➔ 🚫 Block):': 'Стороны (📥 Вх ➔ 📤 Перелив ➔ ⭐ Разреш. ➔ 🚫 Блок):',
+          'Filter (⭐ only / 🚫 except):': 'Фильтр (⭐ только / 🚫 кроме):',
+          '❌ Cancel link': '❌ Отменить связь',
+          // Модалка сохранения
+          '💾 Save & Load': '💾 Сохранение и загрузка', '📋 Copy': '📋 Копировать', '📥 Load': '📥 Загрузить',
+          'Your save code will appear here, or paste a code to load...': 'Здесь появится код сохранения, или вставьте код для загрузки...',
+          // Уведомления (toast)
+          'Network is already full!': 'Сеть уже заполнена!',
+          'No coal in storage!': 'На складе нет угля!',
+          'Buffer full or no resources!': 'Буфер полон или нет ресурсов!',
+          'Output buffer empty!': 'Выходной буфер пуст!',
+          'Miner must be placed on ore or coal!': 'Бур нужно ставить на руду или уголь!',
+          '📋 Clipboard cleared': '📋 Буфер обмена очищен',
+          'Paste a save code!': 'Вставьте код сохранения!',
+          '📋 Save code copied!': '📋 Код сохранения скопирован!',
+          'Code ready — copy manually': 'Код готов — скопируйте вручную',
+          '✅ Save loaded!': '✅ Сохранение загружено!',
+          '❌ Invalid or corrupted code!': '❌ Неверный или повреждённый код!',
+          'Not enough rocket components!': 'Недостаточно компонентов ракеты!',
+          'No valid route!': 'Нет доступного маршрута!'
+      },
+      patterns: [
+          [/^Mine (.+) \(\+1\)$/, 'Добыть: $1 (+1)'],
+          [/^Load( Coal)?$/, (_, c) => c ? 'Загрузить уголь' : 'Загрузить'],
+          [/^Collect$/, 'Забрать'],
+          [/^Connect (Pipe|Wire) $/, (_, k) => `Проложить ${k === 'Pipe' ? 'трубу' : 'провод'} `],
+          [/^Cost: (\d+) coal \/ item$/, 'Цена: $1 угля / шт.'],
+          [/^Instant \((.+) (coal|kJ)\/item\)$/, (_, v, u) => `Мгновенно (${v} ${u === 'coal' ? 'угля' : 'кДж'}/шт.)`],
+          [/^📥 (\d+) in ➔ 📤 (.+)$/, '📥 $1 вх ➔ 📤 $2'],
+          [/^(⚠️ Out of coal|⚠️ No power|💨 Steam net|⚡ Power grid) \((\d+)\):$/, (_, t, n) => {
+              const m = { '⚠️ Out of coal': '⚠️ Нет угля', '⚠️ No power': '⚠️ Нет энергии', '💨 Steam net': '💨 Паровая сеть', '⚡ Power grid': '⚡ Электросеть' };
+              return `${m[t] || t} (${n}):`;
+          }],
+          [/^Hatch \((.+)\)$/, 'Люк ($1)'],
+          [/^(Steam|Electric) Merger$/, (_, e) => `${e === 'Steam' ? 'Паровой' : 'Электрический'} объединитель`],
+          [/^📥 Loaded: \+(\d+)$/, '📥 Загружено: +$1'],
+          [/^📤 Collected: \+(\d+)$/, '📤 Собрано: +$1'],
+          [/^💨 \+1 Coal \((.+)\)$/, '💨 +1 Уголь ($1)'],
+          [/^Not enough: (.+)!$/, 'Не хватает: $1!'],
+          [/^📋 Copied: (.+)$/, '📋 Скопировано: $1'],
+          [/^📥 Pasted: (.+)$/, '📥 Вставлено: $1'],
+          [/^🚀 ROCKET #(\d+) LAUNCHED!$/, '🚀 РАКЕТА №$1 ЗАПУЩЕНА!'],
+          [/^Need at least (\d+) kJ in power grid!$/, 'Нужно минимум $1 кДж в электросети!'],
+          [/^Select a (steam|elec) building to connect!$/, (_, e) => `Выберите ${e === 'steam' ? 'паровую' : 'электрическую'} постройку!`],
+          [/^🔗 (Pipe|Wire) connected \(-(\d+) (.+)\)$/, (_, k, c, r) => `🔗 ${k === 'Pipe' ? 'Труба проложена' : 'Провод проложен'} (-${c} ${r})`],
+          [/^✂️ Removed \(\+(\d+) (.+)\)$/, '✂️ Удалено (+$1 $2)']
+      ],
+      tr(str) {
+          if (this.lang !== 'ru' || typeof str !== 'string') return str;
+          const trim = str.trim();
+          if (this.exact[trim]) return str.replace(trim, this.exact[trim]);
+          for (const [rx, rep] of this.patterns) {
+              if (rx.test(trim)) return str.replace(trim, trim.replace(rx, rep));
+          }
+          return str;
+      }
+  };
+</script>
+<script>
+  // === ЯЗЫК БЛОК 2А: Дополнение словаря для кнопок инспектора и Вики ===
+  (() => {
+      if (!window.I18N) return;
+  
+      Object.assign(I18N.exact, {
+          '📥 Load': '📥 Загрузить', '📥 Load Coal': '📥 Загрузить уголь', '📤 Collect': '📤 Забрать',
+          '🔗 Connect Pipe (': '🔗 Проложить трубу (', '🔗 Connect Wire (': '🔗 Проложить провод (',
+          '🚀 Guide': '🚀 Гайд', '🏭 Buildings': '🏭 Постройки', '⚙️ Recipes': '⚙️ Рецепты', '⌨️ Controls': '⌨️ Управление',
+          'Orbital Rocket': 'Орбитальная ракета',
+          'Open / Close Wiki': 'Открыть / закрыть Вики', 'Cycle Era': 'Сменить эпоху',
+          'Wrench / Inspector': 'Ключ / Инспектор', 'Copy / Paste Settings': 'Копировать / вставить настройки',
+          'Rotate': 'Повернуть', 'Pan Camera': 'Двигать камеру', 'Demolish (100% Refund)': 'Снести (100% возврат)',
+          'Save & Load': 'Сохранение и загрузка', 'Mute Sound': 'Вкл / выкл звук', 'Build Slots': 'Слоты построек'
+      });
+      I18N.patterns.unshift([/^🔧 Mine (.+) \(\+1\)$/, '🔧 Добыть: $1 (+1)']);
+  
+      window._WIKI_RU = {
+          guide: `<div class="flex flex-col gap-2 text-xs text-[#bdc3c7] leading-relaxed">
+              <div class="bg-[#1c1f23] border-l-4 border-[#f1c40f] rounded-r-lg p-2.5"><div class="font-bold text-[#f7dc6f] mb-1">1. 🔧 Ручной век</div><div>Выберите <b>Ключ [E]</b>, нажмите на залежи руды или угля и жмите <b>Добыть (+1)</b>. Постройте <b>Паровую печь [5]</b>, загрузите руду и уголь (<b>Заправить</b>) и выплавьте первые плиты.</div></div>
+              <div class="bg-[#1c1f23] border-l-4 border-[#e67e22] rounded-r-lg p-2.5"><div class="font-bold text-[#f5b041] mb-1">2. 💨 Век пара</div><div><b>Паровой бур [4]</b> на <b>Угле</b> сам заправляет всю подключённую паровую сеть до 50%. Используйте <b>Конвейеры [2]</b>, <b>Перекрёстки [3]</b>, <b>Люки [1]</b> (выдача стоит ${HATCH_COST} угля/шт.) и подземные <b>Трубы</b>.</div></div>
+              <div class="bg-[#1c1f23] border-l-4 border-[#3498db] rounded-r-lg p-2.5"><div class="font-bold text-[#5dade2] mb-1">3. ⚡ Век электричества</div><div><b>Электростанция [7]</b> сжигает 1 уголь ➔ ${GEN_COAL} кДж. Электрические станки и ленты работают в <b>2.5× быстрее</b>. Используйте <b>Разветвители [8]</b> для фильтрации и <b>Провода</b> в инспекторе для соединения сетей.</div></div>
+              <div class="bg-[#1c1f23] border-l-4 border-[#2ecc71] rounded-r-lg p-2.5"><div class="font-bold text-[#2ecc71] mb-1">4. 🚀 Победа: Запуск ракеты</div><div>Загрузите в <b>Ракетную шахту [9]</b>: ${Object.entries(ROCKET_REQ).map(([k, q]) => `<span class="inline-flex items-center gap-0.5 font-bold text-[#ecf0f1]">${badgeHTML(k, 11)}${q}</span>`).join(' ')} и обеспечьте ёмкость сети минимум <b>${ROCKET_ENERGY} кДж</b> (${Math.ceil(ROCKET_ENERGY / ELEC_CAP)} эл. построек), затем нажмите <b>Запуск</b>!</div></div>
+          </div>`,
+          phrases: {
+              'Input sends items to storage for free. Output dispenses chosen item for 12 coal.': 'Режим входа бесплатно отправляет предметы на склад. Режим выхода выдаёт выбранный предмет за 12 угля.',
+              'Moves items forward. 2+ belts merging into 1 form an instant Merger. Electric is 2.5× faster.': 'Двигает предметы вперёд. 2+ ленты в одну образуют мгновенный объединитель. Электрический в 2.5× быстрее.',
+              'Carries two perpendicular item streams over/under each other without mixing.': 'Пропускает два перпендикулярных потока предметов друг над другом без смешивания.',
+              'Must be placed on ore/coal. Steam coal miners auto-fuel their own steam network.': 'Ставится только на руду или уголь. Паровой угольный бур сам питает свою паровую сеть.',
+              'Smelts Iron or Copper Ore into plates. Supports Auto or locked recipes.': 'Переплавляет железную или медную руду в плиты. Поддерживает автовыбор или фиксацию рецепта.',
+              'Crafts Gears, Copper Wires, and Electronic Circuits from plates.': 'Создаёт шестерни, медные провода и микросхемы из плит.',
+              'Burns 1 Coal every 2s to generate 20 kJ for the connected electric grid.': 'Сжигает 1 уголь каждые 2с, вырабатывая 20 кДж для подключённой электросети.',
+              'Routes items across 4 configurable sides (In / Overflow / Allow / Block) with filters.': 'Распределяет предметы по 4 сторонам (Вх / Перелив / Разреш. / Блок) с фильтром ресурсов.',
+              'Assembles and launches rockets into orbit. Requires 500 kJ impulse per launch.': 'Собирает и запускает ракеты на орбиту. Требует импульс 500 кДж за запуск.',
+              'Crafted in <b>Furnace</b>': 'Создаётся в <b>Печи</b>',
+              'Crafted in <b>Assembler</b>': 'Создаётся в <b>Сборщике</b>',
+              [`Launched from <b>Rocket Silo</b> (${ROCKET_ENERGY} kJ)`]: `Запускается из <b>Ракетной шахты</b> (${ROCKET_ENERGY} кДж)`
+          }
+      };
+  })();
+</script>
+<script>
+  // === ЯЗЫК БЛОК 2Б: Кнопка EN/RU и перехватчики интерфейса ===
+  (() => {
+      if (!window.I18N) return;
+  
+      const RU_RES = { coal: 'Уголь', ironOre: 'Железная руда', ironPlate: 'Железная плита', copperOre: 'Медная руда', copperPlate: 'Медная плита', gear: 'Шестерня', wire: 'Медный провод', circuit: 'Микросхема' };
+      const RU_CAT = { wrench: 'Ключ / Инспектор', hatch: 'Подземный люк', powerplant: 'Электростанция', esplitter: 'Эл. разветвитель', silo: 'Ракетная шахта', belt: 'Паровой конвейер', ebelt: 'Эл. конвейер', cross: 'Паровой перекрёсток', ecross: 'Эл. перекрёсток', miner: 'Паровой бур', eminer: 'Эл. бур', furnace: 'Паровая печь', efurnace: 'Эл. печь', assembler: 'Паровой сборщик', eassembler: 'Эл. сборщик' };
+      const EN_RES = Object.fromEntries(Object.entries(RES).map(([k, v]) => [k, v.name]));
+      const EN_CAT = Object.fromEntries(CATALOG.map(c => [c.id, c.name]));
+  
+      function translateDOM(root) {
+          if (I18N.lang !== 'ru' || !root) return;
+          const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = w.nextNode())) {
+              if (node.nodeValue.trim()) node.nodeValue = I18N.tr(node.nodeValue);
+          }
+      }
+  
+      function applyLanguage(lang) {
+          I18N.lang = lang;
+          localStorage.setItem('mf_lang', lang);
+          const ru = lang === 'ru';
+  
+          for (const k in RES) RES[k].name = ru ? RU_RES[k] : EN_RES[k];
+          CATALOG.forEach(c => c.name = ru ? RU_CAT[c.id] : EN_CAT[c.id]);
+  
+          const eraNames = ru ? { manual: '🔧 Ручной', steam: '💨 Пар', elec: '⚡ Электричество' } : { manual: '🔧 Manual', steam: '💨 Steam', elec: '⚡ Electric' };
+          document.querySelectorAll('.era-tab').forEach(b => b.textContent = eraNames[b.dataset.era]);
+          document.querySelectorAll('#bottom-bar .tool-btn[data-tool="wrench"] span:last-child').forEach(s => s.textContent = ru ? 'Добыча / Инфо' : 'Mine / Edit');
+  
+          const sm = document.getElementById('save-modal');
+          if (sm) {
+              sm.querySelector('h2').textContent = ru ? '💾 Сохранение и загрузка' : '💾 Save & Load';
+              const btns = sm.querySelectorAll('.flex.gap-2 button');
+              if (btns[0]) btns[0].textContent = ru ? '📋 Копировать' : '📋 Copy';
+              if (btns[1]) btns[1].textContent = ru ? '📥 Загрузить' : '📥 Load';
+          }
+  
+          const wm = document.getElementById('wiki-modal');
+          if (wm) {
+              wm.querySelector('h2').textContent = ru ? '📖 Вики Factory Game' : '📖 Factory Game Wiki';
+              const tabMap = ru ? { guide: '🚀 Гайд', blds: '🏭 Постройки', recipes: '⚙️ Рецепты', controls: '⌨️ Управление' } : { guide: '🚀 Guide', blds: '🏭 Buildings', recipes: '⚙️ Recipes', controls: '⌨️ Controls' };
+              wm.querySelectorAll('[data-wtab]').forEach(b => b.textContent = tabMap[b.dataset.wtab]);
+              if (!wm.classList.contains('hidden') && window.toggleWiki) toggleWiki(true);
+          }
+  
+          const lBtn = document.getElementById('side-lang-btn');
+          if (lBtn) lBtn.querySelector('.lang-lbl').textContent = ru ? 'RU' : 'EN';
+  
+          if (typeof lastStatsHTML !== 'undefined') { lastStatsHTML = ''; lastCtrlHTML = ''; }
+          const ctrl = document.getElementById('insp-ctrl');
+          if (ctrl) delete ctrl.dataset.infraKey;
+          if (state.sel) renderInspector();
+      }
+  
+      const origToast = toast;
+      toast = function (msg, ok = false) { origToast(I18N.tr(msg), ok); };
+  
+      const origRenderInsp = renderInspector;
+      renderInspector = function () {
+          origRenderInsp();
+          if (I18N.lang === 'ru' && state.sel) translateDOM(document.getElementById('tile-inspector'));
+      };
+  
+      if (typeof window._buildWikiTab === 'function') {
+          const origWikiBuild = window._buildWikiTab;
+          window._buildWikiTab = function (tab) {
+              if (I18N.lang !== 'ru' || !window._WIKI_RU) return origWikiBuild(tab);
+              if (tab === 'guide') return window._WIKI_RU.guide;
+              let html = origWikiBuild(tab);
+              for (const [en, ru] of Object.entries(window._WIKI_RU.phrases)) html = html.replaceAll(en, ru);
+              html = html.replace(/Паровой (конвейер|перекрёсток|бур|сборщик)/g, (_, w) => w[0].toUpperCase() + w.slice(1)).replace('Паровая печь <span', 'Печь <span');
+              const tmp = document.createElement('div');
+              tmp.innerHTML = html;
+              translateDOM(tmp);
+              return tmp.innerHTML;
+          };
+      }
+  
+      const sb = document.getElementById('side-bar');
+      if (sb) {
+          const btn = document.createElement('button');
+          btn.id = 'side-lang-btn'; btn.className = 'side-btn text-xs'; btn.title = 'Switch Language (L)';
+          btn.innerHTML = `<span class="lang-lbl font-bold">${I18N.lang === 'ru' ? 'RU' : 'EN'}</span><span class="absolute bottom-0.5 right-[3px] text-[8px] text-[#95a5a6] leading-none">L</span>`;
+          btn.onclick = () => { applyLanguage(I18N.lang === 'ru' ? 'en' : 'ru'); if (window.SFX) SFX.play('click'); };
+          sb.appendChild(btn);
+      }
+  
+      window.addEventListener('keydown', e => {
+          if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+          if (!e.ctrlKey && !e.metaKey && e.code === 'KeyL') {
+              applyLanguage(I18N.lang === 'ru' ? 'en' : 'ru');
+              if (window.SFX) SFX.play('click');
+          }
+      });
+  
+      if (I18N.lang === 'ru') applyLanguage('ru');
+  })();
+</script>
+
+</body>
+</html>
